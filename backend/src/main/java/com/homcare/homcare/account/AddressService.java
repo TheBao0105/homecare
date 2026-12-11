@@ -34,7 +34,7 @@ public class AddressService {
                 .param("customer", customer).query(ADDRESS).list();
     }
 
-    Address save(String customer, UUID id, AddressController.AddressInput input) {
+    Address save(String customer, UUID id, AddressInput input) {
         String key = id == null ? UUID.randomUUID().toString() : id.toString();
         if (id != null) {
             get(customer, id);

@@ -85,7 +85,7 @@ public class CatalogService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dịch vụ hiện không nhận đặt."));
     }
 
-    Offering save(UUID id, CatalogController.ServiceInput input) {
+    Offering save(UUID id, ServiceInput input) {
         var category = jdbc.sql("SELECT code FROM hc_service_categories WHERE code = :code")
                 .param("code", input.categoryCode()).query(String.class).optional();
         if (category.isEmpty()) {

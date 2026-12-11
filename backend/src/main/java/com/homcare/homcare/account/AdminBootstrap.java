@@ -29,7 +29,7 @@ class AdminBootstrap implements ApplicationRunner {
         if (email.isBlank() && password.isBlank()) {
             return;
         }
-        var input = new AccountController.Registration(email.strip(), password, "Quản trị HomeCare", null);
+        var input = new Registration(email.strip(), password, "Quản trị HomeCare", null);
         if (!validator.validate(input).isEmpty()) {
             throw new IllegalStateException("Configure both HOMECARE_ADMIN_EMAIL and a valid HOMECARE_ADMIN_PASSWORD.");
         }

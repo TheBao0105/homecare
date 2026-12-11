@@ -5,18 +5,12 @@ import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/account/addresses")
 class AddressController {
-    record AddressInput(@NotNull UUID areaId, @NotBlank @Size(max = 60) String label,
-                        @NotBlank @Size(max = 250) String streetAddress) {}
-
     private final AccountService accounts;
     private final AddressService addresses;
 

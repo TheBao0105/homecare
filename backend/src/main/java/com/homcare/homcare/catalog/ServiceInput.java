@@ -1,0 +1,15 @@
+package com.homcare.homcare.catalog;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+record ServiceInput(
+        @NotBlank @Size(max = 32) String categoryCode,
+        @NotBlank @Size(max = 120) String name,
+        @NotBlank @Size(max = 1500) String description,
+        @NotNull @Min(0) @Max(1_000_000_000) Long priceVnd,
+        @NotNull @Min(15) @Max(480) Integer durationMinutes,
+        @NotNull Boolean active) {}

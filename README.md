@@ -48,7 +48,15 @@ Khi triển khai frontend và backend, phục vụ cùng origin, chuyển `/api/
 | `features/catalog/` | Danh mục công khai, chi tiết dịch vụ và bước chuẩn bị đặt |
 | `features/catalog-admin/` | Quản lý dịch vụ, khu vực và cấp tài khoản kỹ thuật viên |
 
-Backend tổ chức theo các package `account`, `catalog` và `security`.
+Backend tổ chức controller theo nghiệp vụ.
+
+| Package | Controller | Nghiệp vụ |
+| --- | --- | --- |
+| `account` | `AuthController` | Đăng ký, trạng thái phiên và token CSRF. Spring Security xử lý đăng nhập và đăng xuất. |
+| `account` | `AccountController`, `AddressController` | Hồ sơ và địa chỉ |
+| `account` | `AdminTechnicianController` | Cấp và xem tài khoản kỹ thuật viên |
+| `catalog` | `CatalogController` | Tra cứu dịch vụ, nhóm và khu vực công khai |
+| `catalog` | `AdminCatalogController` | Quản trị dịch vụ và khu vực. Dùng chung `CatalogService` với controller công khai. |
 
 ## Phạm vi tài khoản và danh mục
 
