@@ -1,3 +1,29 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
+import { Role, Session } from './core/api';
 
-export const routes: Routes = [];
+function access(role?: Role): CanActivateFn {
+  return async (_, state) => {
+    const session = inject(Session);
+    const router = inject(Router);
+    try {
+      const user = await session.refresh();
+      if (user) return !role || user.role === role ? true : router.createUrlTree(['/tai-khoan']);
+    } catch {
+      // A failed session check leaves the protected page inaccessible.
+    }
+    return router.createUrlTree(['/dang-nhap'], { queryParams: { next: state.url } });
+  };
+}
+
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'dich-vu' },
+  { path: 'dich-vu', loadComponent: () => import('./features/catalog/catalog').then(m => m.CatalogPage) },
+  { path: 'dich-vu/:id', loadComponent: () => import('./features/catalog/catalog').then(m => m.ServicePage) },
+  { path: 'dat-lich/:id', canActivate: [access('CUSTOMER')], loadComponent: () => import('./features/catalog/catalog').then(m => m.PrepareBookingPage) },
+  { path: 'dang-nhap', loadComponent: () => import('./features/auth/auth').then(m => m.AuthPage) },
+  { path: 'dang-ky', data: { register: true }, loadComponent: () => import('./features/auth/auth').then(m => m.AuthPage) },
+  { path: 'tai-khoan', canActivate: [access()], loadComponent: () => import('./features/account/account').then(m => m.AccountPage) },
+  { path: 'quan-tri', canActivate: [access('ADMIN')], loadComponent: () => import('./features/catalog-admin/admin').then(m => m.AdminPage) },
+  { path: '**', redirectTo: 'dich-vu' },
+];

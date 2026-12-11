@@ -1,0 +1,115 @@
+package com.homcare.homcare.catalog;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class CatalogService {
+    public record Category(String code, String name) {}
+    public record Area(String id, String name, boolean active) {}
+    public record Offering(String id, String categoryCode, String name, String description,
+                           long priceVnd, int durationMinutes, boolean active) {}
+
+    private static final RowMapper<Area> AREA = (rs, row) -> new Area(
+            rs.getString("id"), rs.getString("name"), rs.getInt("active") == 1);
+    private static final RowMapper<Offering> OFFERING = (rs, row) -> new Offering(
+            rs.getString("id"), rs.getString("category_code"), rs.getString("name"),
+            rs.getString("description"), rs.getLong("price_vnd"), rs.getInt("duration_minutes"),
+            rs.getInt("active") == 1);
+
+    private final JdbcClient jdbc;
+
+    CatalogService(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    List<Category> categories() {
+        return jdbc.sql("SELECT code, name FROM hc_service_categories ORDER BY code")
+                .query((rs, row) -> new Category(rs.getString("code"), rs.getString("name"))).list();
+    }
+
+    List<Area> areas(boolean includeInactive) {
+        String filter = includeInactive ? "" : " WHERE active = 1";
+        return jdbc.sql("SELECT id, name, active FROM hc_service_areas" + filter + " ORDER BY name, id")
+                .query(AREA).list();
+    }
+
+    Area saveArea(UUID id, String name, boolean active) {
+        String value = name.strip();
+        String key = id == null ? UUID.randomUUID().toString() : id.toString();
+        String sql = id == null
+                ? "INSERT INTO hc_service_areas (id, name, active) VALUES (:id, :name, :active)"
+                : "UPDATE hc_service_areas SET name = :name, active = :active WHERE id = :id";
+        try {
+            int changed = jdbc.sql(sql).param("id", key).param("name", value)
+                    .param("active", active ? 1 : 0).update();
+            if (changed == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy khu vực.");
+            }
+        } catch (DuplicateKeyException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên khu vực đã tồn tại.");
+        }
+        return new Area(key, value, active);
+    }
+
+    List<Offering> list(String category, String search, boolean includeInactive) {
+        String query = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
+        // Escape LIKE metacharacters so the search box always searches literal text.
+        String term = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                .replace("[", "![") + "%";
+        return jdbc.sql("""
+                SELECT id, category_code, name, description, price_vnd, duration_minutes, active
+                FROM hc_services
+                WHERE (:includeInactive = 1 OR active = 1)
+                  AND (:category = '' OR category_code = :category)
+                  AND (LOWER(name) LIKE :term ESCAPE '!' OR LOWER(description) LIKE :term ESCAPE '!')
+                ORDER BY name, id
+                """).param("includeInactive", includeInactive ? 1 : 0)
+                .param("category", category == null ? "" : category).param("term", term)
+                .query(OFFERING).list();
+    }
+
+    public Offering activeOffering(UUID id) {
+        return jdbc.sql("""
+                SELECT id, category_code, name, description, price_vnd, duration_minutes, active
+                FROM hc_services WHERE id = :id AND active = 1
+                """).param("id", id.toString()).query(OFFERING).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dịch vụ hiện không nhận đặt."));
+    }
+
+    Offering save(UUID id, CatalogController.ServiceInput input) {
+        var category = jdbc.sql("SELECT code FROM hc_service_categories WHERE code = :code")
+                .param("code", input.categoryCode()).query(String.class).optional();
+        if (category.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhóm dịch vụ không hợp lệ.");
+        }
+        String key = id == null ? UUID.randomUUID().toString() : id.toString();
+        String name = input.name().strip();
+        String description = input.description().strip();
+        String sql = id == null
+                ? """
+                  INSERT INTO hc_services (id, category_code, name, description, price_vnd, duration_minutes, active)
+                  VALUES (:id, :category, :name, :description, :price, :minutes, :active)
+                  """
+                : """
+                  UPDATE hc_services SET category_code = :category, name = :name, description = :description,
+                    price_vnd = :price, duration_minutes = :minutes, active = :active WHERE id = :id
+                  """;
+        int changed = jdbc.sql(sql).param("id", key).param("category", category.get()).param("name", name)
+                .param("description", description).param("price", input.priceVnd())
+                .param("minutes", input.durationMinutes()).param("active", input.active() ? 1 : 0).update();
+        if (changed == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy dịch vụ.");
+        }
+        return new Offering(key, category.get(), name, description,
+                input.priceVnd(), input.durationMinutes(), input.active());
+    }
+}

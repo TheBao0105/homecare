@@ -1,12 +1,32 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Session, message } from './core/api';
 
 @Component({
-  selector: 'app-root',
-  imports: [RouterOutlet],
+  selector: 'app-root', imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './app.html',
-  styleUrl: './app.css'
 })
 export class App {
-  protected readonly title = signal('homecare-frontend');
+  readonly session = inject(Session);
+  private readonly router = inject(Router);
+  readonly error = signal('');
+  readonly leaving = signal(false);
+
+  constructor() {
+    void this.session.refresh().catch(() => {});
+  }
+
+  async logout() {
+    if (this.leaving()) return;
+    this.leaving.set(true);
+    this.error.set('');
+    try {
+      await this.session.logout();
+      await this.router.navigateByUrl('/dich-vu');
+    } catch (error) {
+      this.error.set(message(error, 'Không thể đăng xuất.'));
+    } finally {
+      this.leaving.set(false);
+    }
+  }
 }
