@@ -28,6 +28,9 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
+		<!-- The Windows authentication DLL must match the JDBC driver. -->
+		<mssql.version>13.6.2</mssql.version>
+		<mssql-jdbc.version>${mssql.version}.jre11</mssql-jdbc.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -68,7 +71,7 @@
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
-			<scope>runtime</scope>
+			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -95,5 +98,46 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<profile>
+			<id>windows-sqlserver-auth</id>
+			<activation>
+				<os>
+					<family>Windows</family>
+					<arch>amd64</arch>
+				</os>
+			</activation>
+			<properties>
+				<spring-boot.run.jvmArguments>-Djava.library.path="${project.build.directory}/native"</spring-boot.run.jvmArguments>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-dependency-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>copy-sqlserver-auth</id>
+								<phase>process-resources</phase>
+								<goals><goal>copy</goal></goals>
+								<configuration>
+									<artifactItems>
+										<artifactItem>
+											<groupId>com.microsoft.sqlserver</groupId>
+											<artifactId>mssql-jdbc_auth</artifactId>
+											<version>${mssql.version}.x64</version>
+											<type>dll</type>
+											<outputDirectory>${project.build.directory}/native</outputDirectory>
+										</artifactItem>
+									</artifactItems>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

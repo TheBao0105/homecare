@@ -8,7 +8,10 @@ function access(role?: Role): CanActivateFn {
     const router = inject(Router);
     try {
       const user = await session.refresh();
-      if (user) return !role || user.role === role ? true : router.createUrlTree(['/tai-khoan']);
+      if (user) {
+        if (!role || (!user.mustChangePassword && user.role === role)) return true;
+        return router.createUrlTree(['/tai-khoan']);
+      }
     } catch {
       // A failed session check leaves the protected page inaccessible.
     }

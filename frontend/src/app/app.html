@@ -1,19 +1,24 @@
 <header class="site-header">
   <div class="shell topbar">
     <a class="brand" routerLink="/dich-vu" aria-label="HomeCare, trang dịch vụ">
-      <span class="brand-mark" aria-hidden="true">⌂</span> HomeCare
+      <img src="homecare.svg" alt="" width="40" height="40">
+      <span>Home<b>Care</b></span>
     </a>
     <nav aria-label="Điều hướng chính">
-      <a routerLink="/dich-vu" routerLinkActive="current">Dịch vụ</a>
+      <a routerLink="/dich-vu" routerLinkActive="current" ariaCurrentWhenActive="page">Dịch vụ</a>
       @if (session.user(); as user) {
-        @if (user.role === 'ADMIN') {
-          <a routerLink="/quan-tri" routerLinkActive="current">Quản trị</a>
+        @if (user.role === 'ADMIN' && !user.mustChangePassword) {
+          <a routerLink="/quan-tri" routerLinkActive="current" ariaCurrentWhenActive="page">Quản trị</a>
         }
-        <a routerLink="/tai-khoan" routerLinkActive="current">Tài khoản</a>
+        <a class="account-link" routerLink="/tai-khoan" routerLinkActive="current" ariaCurrentWhenActive="page">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#user"/></svg>Tài khoản
+        </a>
         <button class="button button-outline" type="button" [disabled]="leaving()" (click)="logout()">Đăng xuất</button>
       } @else {
-        <a routerLink="/dang-nhap" routerLinkActive="current">Đăng nhập</a>
-        <a class="button button-primary" routerLink="/dang-ky">Đăng ký</a>
+        <a routerLink="/dang-nhap" routerLinkActive="current" ariaCurrentWhenActive="page"
+          [queryParams]="{next: route.snapshot.queryParamMap.get('next')}">Đăng nhập</a>
+        <a class="button button-primary" routerLink="/dang-ky"
+          [queryParams]="{next: route.snapshot.queryParamMap.get('next')}">Đăng ký</a>
       }
     </nav>
   </div>

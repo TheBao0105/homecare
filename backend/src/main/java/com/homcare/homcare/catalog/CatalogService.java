@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -16,14 +17,14 @@ public class CatalogService {
     public record Category(String code, String name) {}
     public record Area(String id, String name, boolean active) {}
     public record Offering(String id, String categoryCode, String name, String description,
-                           long priceVnd, int durationMinutes, boolean active) {}
+                           long priceVnd, int durationMinutes, boolean active, String unit, int revision) {}
 
     private static final RowMapper<Area> AREA = (rs, row) -> new Area(
             rs.getString("id"), rs.getString("name"), rs.getInt("active") == 1);
     private static final RowMapper<Offering> OFFERING = (rs, row) -> new Offering(
             rs.getString("id"), rs.getString("category_code"), rs.getString("name"),
             rs.getString("description"), rs.getLong("price_vnd"), rs.getInt("duration_minutes"),
-            rs.getInt("active") == 1);
+            rs.getInt("active") == 1, rs.getString("unit"), rs.getInt("revision"));
 
     private final JdbcClient jdbc;
 
@@ -36,7 +37,7 @@ public class CatalogService {
                 .query((rs, row) -> new Category(rs.getString("code"), rs.getString("name"))).list();
     }
 
-    List<Area> areas(boolean includeInactive) {
+    public List<Area> areas(boolean includeInactive) {
         String filter = includeInactive ? "" : " WHERE active = 1";
         return jdbc.sql("SELECT id, name, active FROM hc_service_areas" + filter + " ORDER BY name, id")
                 .query(AREA).list();
@@ -66,7 +67,7 @@ public class CatalogService {
         String term = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
                 .replace("[", "![") + "%";
         return jdbc.sql("""
-                SELECT id, category_code, name, description, price_vnd, duration_minutes, active
+                SELECT id, category_code, name, description, price_vnd, duration_minutes, active, unit, revision
                 FROM hc_services
                 WHERE (:includeInactive = 1 OR active = 1)
                   AND (:category = '' OR category_code = :category)
@@ -77,15 +78,21 @@ public class CatalogService {
                 .query(OFFERING).list();
     }
 
-    public Offering activeOffering(UUID id) {
+    public Offering activeOffering(UUID id) { return offering(id, true); }
+
+    private Offering offering(UUID id, boolean activeOnly) {
         return jdbc.sql("""
-                SELECT id, category_code, name, description, price_vnd, duration_minutes, active
-                FROM hc_services WHERE id = :id AND active = 1
-                """).param("id", id.toString()).query(OFFERING).optional()
+                SELECT id, category_code, name, description, price_vnd, duration_minutes, active, unit, revision
+                FROM hc_services WHERE id = :id AND (:activeOnly = 0 OR active = 1)
+                """).param("activeOnly", activeOnly ? 1 : 0).param("id", id.toString()).query(OFFERING).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dịch vụ hiện không nhận đặt."));
     }
 
+    @Transactional
     Offering save(UUID id, ServiceInput input) {
+        if (id != null && input.revision() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần phiên bản dịch vụ khi cập nhật.");
+        }
         var category = jdbc.sql("SELECT code FROM hc_service_categories WHERE code = :code")
                 .param("code", input.categoryCode()).query(String.class).optional();
         if (category.isEmpty()) {
@@ -94,22 +101,27 @@ public class CatalogService {
         String key = id == null ? UUID.randomUUID().toString() : id.toString();
         String name = input.name().strip();
         String description = input.description().strip();
+        String unit = input.unit() == null ? null : input.unit().strip();
+        if (unit != null && unit.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhập đơn vị tính.");
         String sql = id == null
                 ? """
-                  INSERT INTO hc_services (id, category_code, name, description, price_vnd, duration_minutes, active)
-                  VALUES (:id, :category, :name, :description, :price, :minutes, :active)
+                  INSERT INTO hc_services (id, category_code, name, description, price_vnd, duration_minutes, active, unit)
+                  VALUES (:id, :category, :name, :description, :price, :minutes, :active, COALESCE(:unit, N'lượt'))
                   """
                 : """
                   UPDATE hc_services SET category_code = :category, name = :name, description = :description,
-                    price_vnd = :price, duration_minutes = :minutes, active = :active WHERE id = :id
+                    price_vnd = :price, duration_minutes = :minutes, active = :active, unit = COALESCE(:unit, unit), revision = revision + 1
+                    WHERE id = :id AND revision = :revision
                   """;
-        int changed = jdbc.sql(sql).param("id", key).param("category", category.get()).param("name", name)
+        var statement = jdbc.sql(sql).param("unit", unit, java.sql.Types.NVARCHAR);
+        if (id != null) statement = statement.param("revision", input.revision());
+        int changed = statement.param("id", key).param("category", category.get()).param("name", name)
                 .param("description", description).param("price", input.priceVnd())
                 .param("minutes", input.durationMinutes()).param("active", input.active() ? 1 : 0).update();
         if (changed == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy dịch vụ.");
+            if (id != null) offering(id, false);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Dịch vụ đã thay đổi. Hãy mở lại trước khi sửa.");
         }
-        return new Offering(key, category.get(), name, description,
-                input.priceVnd(), input.durationMinutes(), input.active());
+        return offering(UUID.fromString(key), false);
     }
 }

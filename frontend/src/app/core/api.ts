@@ -3,15 +3,19 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export type Role = 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN';
-export interface Account { id: string; email: string; fullName: string; phone: string | null; role: Role; }
+export interface Account {
+  id: string; email: string; fullName: string; phone: string | null; role: Role;
+  mustChangePassword?: boolean;
+}
 export interface Registration { email: string; password: string; fullName: string; phone: string; }
 export interface Category { code: string; name: string; }
 export interface AreaInput { name: string; active: boolean; }
 export interface Area extends AreaInput { id: string; }
 export interface ServiceInput {
-  categoryCode: string; name: string; description: string; priceVnd: number; durationMinutes: number; active: boolean;
+  categoryCode: string; name: string; description: string; priceVnd: number; durationMinutes: number; active: boolean; unit?: string; revision?: number;
 }
-export interface Offering extends ServiceInput { id: string; }
+export interface Offering extends ServiceInput { id: string; unit: string; revision: number; }
+export interface BookingHandoff { service: Offering; address: Address; bookingPath: string; }
 export interface AddressInput { areaId: string; label: string; streetAddress: string; }
 export interface Address extends AddressInput { id: string; areaName: string; serviceable: boolean; }
 

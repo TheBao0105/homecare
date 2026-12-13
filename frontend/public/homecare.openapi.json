@@ -1,0 +1,1696 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "HomeCare · Tài khoản, danh mục và đội kỹ thuật",
+    "version": "1.1"
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "paths": {
+    "/auth/csrf": {
+      "get": {
+        "summary": "Lấy cookie CSRF",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "Thành công"
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Đăng ký khách hàng",
+        "security": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Registration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Mở phiên",
+        "description": "Tạm ngừng đăng nhập 15 phút sau 5 lần sai liên tiếp. Khi thành công, đọc /auth/me và kiểm tra mustChangePassword.",
+        "security": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Thành công"
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Đăng xuất",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền đã đăng nhập",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Thành công"
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Tài khoản hiện tại",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền đã đăng nhập",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/profile": {
+      "put": {
+        "summary": "Cập nhật hồ sơ cá nhân",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền đã đăng nhập",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Profile"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/password": {
+      "put": {
+        "summary": "Đổi mật khẩu của tài khoản đang đăng nhập",
+        "description": "Dành cho mọi vai trò. Mật khẩu mới phải khác mật khẩu hiện tại và không vượt quá 72 byte UTF-8.",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["currentPassword", "newPassword"],
+                "properties": {
+                  "currentPassword": { "type": "string", "format": "password", "writeOnly": true, "maxLength": 72 },
+                  "newPassword": { "type": "string", "format": "password", "writeOnly": true, "minLength": 10, "maxLength": 72 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Đã đổi mật khẩu và thu hồi mọi phiên của tài khoản." },
+          "400": { "description": "Sai mật khẩu hiện tại hoặc mật khẩu mới không hợp lệ." },
+          "401": { "description": "Cần đăng nhập lại." },
+          "403": { "description": "Token CSRF không hợp lệ." }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "summary": "Nhóm dịch vụ",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Category"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/areas": {
+      "get": {
+        "summary": "Khu vực hoạt động",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Area"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/services": {
+      "get": {
+        "summary": "Tìm dịch vụ",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/services/{id}": {
+      "get": {
+        "summary": "Chi tiết dịch vụ đang mở",
+        "security": [],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/addresses": {
+      "get": {
+        "summary": "Sổ địa chỉ",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Address"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      },
+      "post": {
+        "summary": "Lưu địa chỉ",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/addresses/areas": {
+      "get": {
+        "summary": "Khu vực có thể lưu",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Area"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/addresses/{id}": {
+      "get": {
+        "summary": "Địa chỉ của khách",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      },
+      "put": {
+        "summary": "Sửa địa chỉ",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      },
+      "delete": {
+        "summary": "Bỏ địa chỉ",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Thành công"
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/booking-selection": {
+      "post": {
+        "summary": "Xác nhận dịch vụ và địa chỉ",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Selection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Handoff"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/assignments": {
+      "get": {
+        "summary": "Việc được giao cho thợ hiện tại",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền TECHNICIAN",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Assignment"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/customers": {
+      "get": {
+        "summary": "Tìm tài khoản khách hàng",
+        "description": "Quyền ADMIN. Tìm theo tên, email hoặc số điện thoại. Bỏ enabled để lấy cả hai trạng thái.",
+        "security": [{ "session": [] }],
+        "parameters": [
+          { "in": "query", "name": "q", "schema": { "type": "string", "maxLength": 254 } },
+          { "in": "query", "name": "enabled", "schema": { "type": "boolean" } },
+          { "in": "query", "name": "page", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
+          { "in": "query", "name": "size", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trang kết quả và tổng số khách hàng khớp bộ lọc",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items", "total"],
+                  "properties": {
+                    "items": { "type": "array", "items": { "$ref": "#/components/schemas/Customer" } },
+                    "total": { "type": "integer", "format": "int64" }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "description": "400 bộ lọc không hợp lệ, 401 chưa đăng nhập, 403 thiếu quyền." }
+        }
+      }
+    },
+    "/admin/customers/{id}/status": {
+      "put": {
+        "summary": "Khóa hoặc mở khóa tài khoản khách hàng",
+        "description": "Quyền ADMIN. Khi thay đổi trạng thái, các phiên cũ mất hiệu lực.",
+        "security": [{ "session": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "in": "header", "name": "X-XSRF-TOKEN", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "required": ["enabled"], "properties": { "enabled": { "type": "boolean" } } }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trạng thái hiện tại",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Customer" } } }
+          },
+          "default": { "description": "400 dữ liệu sai, 401 chưa đăng nhập, 403 thiếu quyền hoặc sai CSRF, 404 không tìm thấy khách hàng." }
+        }
+      }
+    },
+    "/admin/services": {
+      "get": {
+        "summary": "Danh sách quản trị · services",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      },
+      "post": {
+        "summary": "Tạo · services",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/services/{id}": {
+      "put": {
+        "summary": "Cập nhật dịch vụ theo phiên bản",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN. Bắt buộc gửi revision. Trả 409 nếu phiên bản đã thay đổi.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/ServiceInput" },
+                  { "type": "object", "required": ["revision"], "properties": { "revision": { "type": "integer", "minimum": 0 } } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/areas": {
+      "get": {
+        "summary": "Danh sách quản trị · areas",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Area"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      },
+      "post": {
+        "summary": "Tạo · areas",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Area"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/areas/{id}": {
+      "put": {
+        "summary": "Cập nhật · areas",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Area"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/technicians": {
+      "get": {
+        "summary": "Danh sách quản trị · technicians",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "accepting",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Technician"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      },
+      "post": {
+        "summary": "Tạo · technicians",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTechnician"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Technician"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/technicians/{id}": {
+      "put": {
+        "summary": "Cập nhật · technicians",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTechnician"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicianDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      },
+      "get": {
+        "summary": "Hồ sơ, ca, nghỉ và đơn đã giao",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicianDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "JSESSIONID"
+      }
+    },
+    "schemas": {
+      "Customer": {
+        "type": "object",
+        "required": ["id", "email", "fullName", "enabled"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "fullName": { "type": "string" },
+          "phone": { "type": "string", "nullable": true },
+          "enabled": { "type": "boolean" }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "Khi true, cần đổi mật khẩu trước khi sử dụng quyền của vai trò."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "TECHNICIAN",
+              "ADMIN"
+            ]
+          }
+        }
+      },
+      "Registration": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 72,
+            "writeOnly": true
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "fullName"
+        ]
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullName"
+        ]
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Area": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AreaInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "active"
+        ]
+      },
+      "Service": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "categoryCode": {
+            "type": "string"
+          },
+          "priceVnd": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ServiceInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "categoryCode": {
+            "type": "string"
+          },
+          "priceVnd": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "categoryCode",
+          "name",
+          "description",
+          "priceVnd",
+          "durationMinutes",
+          "active"
+        ]
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "streetAddress": {
+            "type": "string"
+          },
+          "areaName": {
+            "type": "string"
+          },
+          "serviceable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AddressInput": {
+        "type": "object",
+        "properties": {
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "streetAddress": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "areaId",
+          "label",
+          "streetAddress"
+        ]
+      },
+      "Selection": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addressId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "serviceId",
+          "addressId",
+          "revision"
+        ]
+      },
+      "Handoff": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "bookingPath": {
+            "type": "string",
+            "description": "Đường dẫn nội bộ của TV2 nếu đã tích hợp."
+          }
+        }
+      },
+      "Rules": {
+        "type": "object",
+        "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "startMin": {
+                  "type": "integer"
+                },
+                "endMin": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "weekday",
+                "startMin",
+                "endMin"
+              ]
+            }
+          },
+          "leaves": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "leaveDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "startMin": {
+                  "type": "integer"
+                },
+                "endMin": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "leaveDate",
+                "startMin",
+                "endMin"
+              ]
+            }
+          }
+        },
+        "required": [
+          "skills",
+          "areas",
+          "shifts",
+          "leaves"
+        ]
+      },
+      "Technician": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "TECHNICIAN",
+              "ADMIN"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "accepting": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        }
+      },
+      "CreateTechnician": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 72,
+            "writeOnly": true
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "accepting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "fullName"
+        ]
+      },
+      "UpdateTechnician": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "accepting": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fullName",
+          "rules",
+          "enabled",
+          "accepting",
+          "revision"
+        ]
+      },
+      "Assignment": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          }
+        }
+      },
+      "TechnicianDetail": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/Technician"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Assignment"
+            }
+          }
+        }
+      }
+    }
+  }
+}

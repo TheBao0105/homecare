@@ -1,0 +1,59 @@
+<section class="hero">
+  <h1>Dịch vụ <span>tại nhà</span></h1>
+  <p>Chọn dịch vụ vệ sinh, sửa chữa hoặc bảo trì. Xem trước giá và thời gian thực hiện.</p>
+  <form class="search" role="search" (ngSubmit)="search()">
+    <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+    <input type="search" name="query" [(ngModel)]="query" maxlength="100"
+      aria-label="Tìm dịch vụ" placeholder="Bạn cần dịch vụ gì?" (ngModelChange)="clearIfEmpty($event)">
+    <button class="button button-gold" type="submit" [disabled]="loading()">Tìm kiếm</button>
+  </form>
+</section>
+
+<div class="section-heading">
+  <h2>Chọn dịch vụ</h2>
+  <div class="tabs" role="group" aria-label="Nhóm dịch vụ">
+    <button type="button" [attr.aria-pressed]="!category" (click)="search('')">Tất cả</button>
+    @for (group of categories(); track group.code) {
+      <button type="button" [attr.aria-pressed]="category === group.code"
+        (click)="search(group.code)">{{ group.name }}</button>
+    }
+  </div>
+</div>
+@if (loading()) {
+  <p class="notice" role="status">Đang tải dịch vụ…</p>
+} @else if (error()) {
+  <p class="notice error" role="alert">{{ error() }} <button class="button button-outline" (click)="load()">Thử lại</button></p>
+} @else {
+  <div class="cards">
+    @for (offer of expanded() ? offers() : offers().slice(0, previewCount); track offer.id) {
+      <article class="panel service-card">
+        <div class="category">
+          <span>
+            <svg class="icon" aria-hidden="true">
+              <use [attr.href]="'icons.svg#' + (icons.has(offer.categoryCode) ? offer.categoryCode : 'service')"/>
+            </svg>
+          </span>
+          {{ categoryName(offer.categoryCode) }}
+        </div>
+        <h3>{{ offer.name }}</h3>
+        <p class="muted">{{ offer.description }}</p>
+        <hc-service-facts [offer]="offer" />
+        <a class="text-link" [routerLink]="['/dich-vu', offer.id]" queryParamsHandling="merge" [queryParams]="{all: expanded() ? 1 : null}"
+          [attr.aria-label]="'Xem chi tiết ' + offer.name">Xem chi tiết <span aria-hidden="true">→</span></a>
+      </article>
+    } @empty {
+      <div class="notice" role="status">
+        @if (category || query) {
+          Chưa có dịch vụ phù hợp.
+          <button class="button button-outline" (click)="search('', '')">Xóa bộ lọc</button>
+        } @else { Hiện chưa có dịch vụ đang nhận đặt. }
+      </div>
+    }
+  </div>
+  @if (offers().length > previewCount) {
+    <button class="show-more text-link" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+      {{ expanded() ? 'Thu gọn' : 'Xem tất cả ' + offers().length + ' dịch vụ' }}
+      <span aria-hidden="true"></span>
+    </button>
+  }
+}

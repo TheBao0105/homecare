@@ -1,5 +1,22 @@
 HELP.md
 target/
+
+### Local databases and credentials ###
+*.mv.db
+*.trace.db
+*.lock.db
+*.h2.db
+*.mdf
+*.ldf
+*.ndf
+*.bak
+.env
+.env.*
+!.env.example
+admin-initial.xml
+demo-accounts.txt
+/backend/config/application-local.properties
+*.log
 /backend/.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

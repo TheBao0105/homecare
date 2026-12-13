@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Session, message } from './core/api';
 
 @Component({
@@ -8,6 +8,7 @@ import { Session, message } from './core/api';
 })
 export class App {
   readonly session = inject(Session);
+  readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly error = signal('');
   readonly leaving = signal(false);

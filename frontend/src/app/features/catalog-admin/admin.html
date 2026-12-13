@@ -1,9 +1,12 @@
+<div class="section-heading">
 <h1>Quản trị HomeCare</h1>
 <nav class="tabs" aria-label="Mục quản trị">
   <button type="button" [attr.aria-pressed]="section() === 'services'" [disabled]="busy()" (click)="select('services')">Dịch vụ</button>
   <button type="button" [attr.aria-pressed]="section() === 'areas'" [disabled]="busy()" (click)="select('areas')">Khu vực</button>
   <button type="button" [attr.aria-pressed]="section() === 'technicians'" [disabled]="busy()" (click)="select('technicians')">Kỹ thuật viên</button>
+  <button type="button" [attr.aria-pressed]="section() === 'customers'" [disabled]="busy()" (click)="select('customers')">Khách hàng</button>
 </nav>
+</div>
 @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
 @if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
 @if (loading()) { <p class="notice" role="status">Đang tải dữ liệu…</p> }
@@ -17,10 +20,10 @@
             @for (item of services(); track item.id) {
               <li>
                 <div><strong>{{ item.name }}</strong>
-                  <p>{{ item.priceVnd | currency:'VND':'symbol':'1.0-0' }} · {{ item.durationMinutes }} phút</p>
-                  <small>{{ item.active ? 'Đang nhận đặt' : 'Tạm ngừng' }}</small>
+                  <p>{{ item.priceVnd | currency:'VND':'symbol':'1.0-0' }} / {{ item.unit }} · {{ item.durationMinutes }} phút</p>
+                  <small [class.active]="item.active">{{ item.active ? 'Đang nhận đặt' : 'Tạm ngừng' }}</small>
                 </div>
-                <button type="button" class="button button-outline" [disabled]="busy()" (click)="editService(item)">Sửa</button>
+                <button type="button" class="button button-outline" [disabled]="busy()" (click)="editService(item); serviceName.focus()">Sửa</button>
               </li>
             } @empty { <li>Chưa có dịch vụ.</li> }
           </ul>
@@ -28,7 +31,7 @@
         <section class="panel editor">
           <h2>{{ serviceId() ? 'Sửa dịch vụ' : 'Thêm dịch vụ' }}</h2>
           <form #serviceForm="ngForm" (ngSubmit)="saveService(serviceForm)">
-            <label>Tên dịch vụ<input name="serviceName" maxlength="120" [(ngModel)]="service.name" required></label>
+            <label>Tên dịch vụ<input #serviceName name="serviceName" maxlength="120" [(ngModel)]="service.name" required></label>
             <label>Nhóm<select name="category" [(ngModel)]="service.categoryCode" required>
               <option value="">Chọn nhóm</option>
               @for (category of categories(); track category.code) { <option [value]="category.code">{{ category.name }}</option> }
@@ -38,6 +41,7 @@
               <label>Giá (₫)<input name="price" type="number" min="0" max="1000000000" step="1" [(ngModel)]="service.priceVnd" required></label>
               <label>Thời lượng (phút)<input name="duration" type="number" min="15" max="480" step="1" [(ngModel)]="service.durationMinutes" required></label>
             </div>
+            <label>Đơn vị tính<input name="unit" maxlength="50" [(ngModel)]="service.unit" required></label>
             <label class="checkbox"><input name="available" type="checkbox" [(ngModel)]="service.active"> Nhận đặt dịch vụ</label>
             <div class="actions">
               <button type="submit" class="button button-primary" [disabled]="serviceForm.invalid || busy()">Lưu dịch vụ</button>
@@ -52,8 +56,8 @@
           <ul class="items">
             @for (item of areas(); track item.id) {
               <li>
-                <div><strong>{{ item.name }}</strong><p>{{ item.active ? 'Đang phục vụ' : 'Tạm ngừng' }}</p></div>
-                <button type="button" class="button button-outline" [disabled]="busy()" (click)="editArea(item)">Sửa</button>
+                <div><strong>{{ item.name }}</strong><br><small [class.active]="item.active">{{ item.active ? 'Đang phục vụ' : 'Tạm ngừng' }}</small></div>
+                <button type="button" class="button button-outline" [disabled]="busy()" (click)="editArea(item); areaName.focus()">Sửa</button>
               </li>
             } @empty { <li>Chưa có khu vực.</li> }
           </ul>
@@ -61,7 +65,7 @@
         <section class="panel editor">
           <h2>{{ areaId() ? 'Sửa khu vực' : 'Thêm khu vực' }}</h2>
           <form #areaForm="ngForm" (ngSubmit)="saveArea(areaForm)">
-            <label>Tên khu vực<input name="areaName" maxlength="120" [(ngModel)]="area.name" required></label>
+            <label>Tên khu vực<input #areaName name="areaName" maxlength="120" [(ngModel)]="area.name" required></label>
             <label class="checkbox"><input name="active" type="checkbox" [(ngModel)]="area.active"> Mở phục vụ</label>
             <div class="actions">
               <button type="submit" class="button button-primary" [disabled]="areaForm.invalid || busy()">Lưu khu vực</button>
@@ -71,25 +75,10 @@
         </section>
       }
       @case ('technicians') {
-        <section class="panel editor">
-          <h2>Tài khoản kỹ thuật viên</h2>
-          <ul class="items">
-            @for (item of technicians(); track item.id) {
-              <li><div><strong>{{ item.fullName }}</strong><p>{{ item.email }}</p></div></li>
-            } @empty { <li>Chưa cấp tài khoản kỹ thuật viên.</li> }
-          </ul>
-        </section>
-        <section class="panel editor">
-          <h2>Cấp tài khoản</h2>
-          <form #staffForm="ngForm" (ngSubmit)="createTechnician(staffForm)">
-            <label>Họ tên<input name="staffName" maxlength="120" [(ngModel)]="technician.fullName" required></label>
-            <label>Email<input name="staffEmail" type="email" maxlength="254" [(ngModel)]="technician.email" required email></label>
-            <label>Số điện thoại <small>(tùy chọn)</small><input name="staffPhone" type="tel" maxlength="20" [(ngModel)]="technician.phone"></label>
-            <label>Mật khẩu<input name="staffPassword" type="password" autocomplete="new-password" minlength="10" maxlength="72"
-              [(ngModel)]="technician.password" required></label>
-            <button type="submit" class="button button-primary" [disabled]="staffForm.invalid || busy()">Cấp tài khoản</button>
-          </form>
-        </section>
+        <hc-technicians [services]="services()" [areas]="areas()" />
+      }
+      @case ('customers') {
+        <hc-customers />
       }
     }
   </div>

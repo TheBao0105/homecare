@@ -43,12 +43,12 @@ public class AddressService {
                 ? """
                   INSERT INTO hc_customer_addresses (id, customer_id, area_id, label, street_address, archived)
                   SELECT :id, :customer, z.id, :label, :street, 0
-                  FROM hc_service_areas z WHERE z.id = :area AND z.active = 1
+                  FROM hc_service_areas z WHERE z.id = :area
                   """
                 : """
                   UPDATE hc_customer_addresses SET area_id = :area, label = :label, street_address = :street
                   WHERE id = :id AND customer_id = :customer AND archived = 0
-                      AND EXISTS (SELECT 1 FROM hc_service_areas z WHERE z.id = :area AND z.active = 1)
+                      AND EXISTS (SELECT 1 FROM hc_service_areas z WHERE z.id = :area)
                   """;
         int changed = jdbc.sql(sql).param("id", key).param("customer", customer)
                 .param("area", input.areaId().toString()).param("label", input.label().strip())
@@ -57,12 +57,12 @@ public class AddressService {
             if (id != null) {
                 get(customer, id);
             }
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Khu vực này hiện chưa được phục vụ.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Khu vực đã chọn không tồn tại.");
         }
         return get(customer, UUID.fromString(key));
     }
 
-    private Address get(String customer, UUID id) {
+    Address get(String customer, UUID id) {
         return jdbc.sql(SELECT + " AND a.id = :id").param("customer", customer).param("id", id.toString())
                 .query(ADDRESS).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy địa chỉ."));

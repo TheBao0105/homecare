@@ -1,29 +1,32 @@
 import { CurrencyPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import {
-  Account,
   Area,
   AreaInput,
   Category,
   HomeCareApi,
   Offering,
-  Registration,
   ServiceInput,
   message,
 } from '../../core/api';
 
+import { TechnicianEditor } from './technicians';
+import { CustomerList } from './customers';
+
+type AdminSection = 'services' | 'areas' | 'technicians' | 'customers';
+
 @Component({
-  imports: [CurrencyPipe, FormsModule],
+  imports: [CurrencyPipe, FormsModule, TechnicianEditor, CustomerList],
   templateUrl: './admin.html',
 })
 export class AdminPage {
   private readonly api = inject(HomeCareApi);
-  readonly section = signal<'services' | 'areas' | 'technicians'>('services');
+  readonly section = signal<AdminSection>('services');
   readonly categories = signal<Category[]>([]);
   readonly services = signal<Offering[]>([]);
   readonly areas = signal<Area[]>([]);
-  readonly technicians = signal<Account[]>([]);
   readonly busy = signal(false);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -32,13 +35,12 @@ export class AdminPage {
   readonly areaId = signal<string | null>(null);
   service: ServiceInput = this.emptyService();
   area: AreaInput = { name: '', active: true };
-  technician: Registration = { fullName: '', phone: '', email: '', password: '' };
 
   constructor() {
     void this.load();
   }
 
-  select(section: 'services' | 'areas' | 'technicians') {
+  select(section: AdminSection) {
     this.section.set(section);
     this.feedback.set('');
     this.error.set('');
@@ -92,21 +94,13 @@ export class AdminPage {
     });
   }
 
-  createTechnician(form: NgForm) {
-    return this.run(form, async () => {
-      const saved = await this.api.mutate<Account>('POST', '/admin/technicians', this.technician);
-      this.technicians.update((items) => [...items, saved]);
-      this.technician = { fullName: '', phone: '', email: '', password: '' };
-      this.feedback.set('Đã cấp tài khoản kỹ thuật viên.');
-    });
-  }
-
   private emptyService(): ServiceInput {
     return {
       categoryCode: '',
       name: '',
       description: '',
       priceVnd: 0,
+      unit: 'lượt',
       durationMinutes: 60,
       active: true,
     };
@@ -120,16 +114,14 @@ export class AdminPage {
 
   private async load() {
     try {
-      const [categories, services, areas, technicians] = await Promise.all([
+      const [categories, services, areas] = await Promise.all([
         this.api.get<Category[]>('/categories'),
         this.api.get<Offering[]>('/admin/services'),
         this.api.get<Area[]>('/admin/areas'),
-        this.api.get<Account[]>('/admin/technicians'),
       ]);
       this.categories.set(categories);
       this.services.set(services);
       this.areas.set(areas);
-      this.technicians.set(technicians);
     } catch (error) {
       this.error.set(message(error, 'Không tải được dữ liệu quản trị.'));
     } finally {
@@ -145,6 +137,10 @@ export class AdminPage {
     try {
       await action();
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409 && this.section() === 'services') {
+        // Keep the unsaved form intact, but refresh the list used by the Edit button.
+        await this.load();
+      }
       this.error.set(message(error, 'Không lưu được thay đổi.'));
     } finally {
       this.busy.set(false);
