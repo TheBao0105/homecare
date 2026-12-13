@@ -1,0 +1,74 @@
+<div class="admin-layout">
+  <section class="panel editor">
+    <h2>Đội kỹ thuật</h2>
+    <label>Tìm kỹ thuật viên<input [(ngModel)]="query" placeholder="Họ tên, email hoặc điện thoại"></label>
+    <label>Trạng thái<select [(ngModel)]="status"><option value="">Tất cả</option><option value="yes">Đang nhận việc</option><option value="no">Ngừng nhận việc</option></select></label>
+    <ul class="items">
+      @for (p of visible; track p.id) {
+        <li><div><strong>{{p.fullName}}</strong><p>{{p.email}} @if (p.phone) { · {{p.phone}} }</p>
+          <small [class.active]="p.enabled && p.accepting">{{!p.enabled ? 'Đã khóa tài khoản' : p.accepting ? 'Đang nhận việc' : 'Ngừng nhận việc'}}</small></div>
+          <button class="button button-outline" [disabled]="busy()" (click)="edit(p.id); profileHeading.focus()">Mở hồ sơ</button></li>
+      } @empty { <li>Không có kỹ thuật viên phù hợp.</li> }
+    </ul>
+  </section>
+  <section class="panel editor">
+    <h2 #profileHeading tabindex="-1">{{current ? 'Cập nhật kỹ thuật viên' : 'Cấp tài khoản kỹ thuật viên'}}</h2>
+    @if (error()) { <p class="notice error" role="alert">{{error()}}</p> }
+    @if (feedback()) { <p class="notice success" role="status">{{feedback()}}</p> }
+    @if (assignments().length) {
+      <h3>Đơn đang hoặc sắp thực hiện</h3>
+      <ul>@for (a of assignments(); track a.bookingId) { <li>{{a.bookingId}} · {{a.startsAt}} – {{a.endsAt}}</li> }</ul>
+    }
+    <form #form="ngForm" (ngSubmit)="save(form)">
+      <div class="field-row">
+        <label>Họ tên<input name="fullName" [(ngModel)]="model.fullName" maxlength="120" required></label>
+        <label>Số điện thoại<input name="phone" [(ngModel)]="model.phone" type="tel" maxlength="20"></label>
+      </div>
+      @if (!current) {
+        <label>Email<input type="email" name="email" [(ngModel)]="model.email" required email maxlength="254"></label>
+        <label>Mật khẩu ban đầu<input type="password" name="password" autocomplete="new-password" [(ngModel)]="model.password" required minlength="10" maxlength="72"><small>Ít nhất 10 ký tự. Kỹ thuật viên phải đổi mật khẩu khi đăng nhập lần đầu.</small></label>
+      } @else { <p>{{current.email}}</p> }
+      <div class="actions">
+        <label class="checkbox"><input name="enabled" type="checkbox" [(ngModel)]="model.enabled"> Cho phép đăng nhập</label>
+        <label class="checkbox"><input name="accepting" type="checkbox" [(ngModel)]="model.accepting" [disabled]="!model.enabled"> Nhận việc mới</label>
+      </div>
+      <fieldset><legend>Kỹ năng theo dịch vụ</legend>
+        @for (s of services(); track s.id) {
+          <label class="checkbox"><input #skill type="checkbox" [checked]="rules.skills.includes(s.id)" (change)="toggle('skills',s.id,skill.checked)"> {{s.name}}</label>
+        }
+      </fieldset>
+      <fieldset><legend>Khu vực làm việc</legend>
+        @for (a of areas(); track a.id) {
+          @if (a.active || rules.areas.includes(a.id)) {
+            <label class="checkbox"><input #region type="checkbox" [checked]="rules.areas.includes(a.id)" (change)="toggle('areas',a.id,region.checked)"> {{a.name}} {{a.active ? '' : '(tạm ngừng)'}}</label>
+          }
+        }
+      </fieldset>
+      <fieldset><legend>Ca làm hằng tuần</legend>
+        @for (s of rules.shifts; track s; let i = $index) {
+          <div class="schedule-entry"><label>Thứ<select [name]="'day'+i" [(ngModel)]="s.weekday">
+            @for (day of days; track day; let d = $index) { <option [ngValue]="d+1">{{day}}</option> }
+          </select></label>
+          <div class="field-row"><label>Từ giờ<input type="time" [name]="'from'+i" [ngModel]="time(s.startMin)" (ngModelChange)="s.startMin=minutes($event)" required></label>
+          <label>Đến giờ<input type="time" [name]="'to'+i" [ngModel]="time(s.endMin)" (ngModelChange)="s.endMin=minutes($event,true)" required></label></div>
+          <button type="button" class="button button-outline" (click)="rules.shifts.splice(i,1)">Bỏ ca</button></div>
+        }
+        <button type="button" class="button button-outline" (click)="rules.shifts.push({weekday:1,startMin:480,endMin:720})">Thêm ca</button>
+      </fieldset>
+      <fieldset><legend>Lịch nghỉ</legend>
+        @for (l of rules.leaves; track l; let i = $index) {
+          <div class="schedule-entry">
+          <label>Ngày nghỉ<input type="date" [name]="'date'+i" [(ngModel)]="l.leaveDate" required></label>
+          <div class="field-row"><label>Từ giờ<input type="time" [name]="'offFrom'+i" [ngModel]="time(l.startMin)" (ngModelChange)="l.startMin=minutes($event)" required></label>
+          <label>Đến giờ<input type="time" [name]="'offTo'+i" [ngModel]="time(l.endMin)" (ngModelChange)="l.endMin=minutes($event,true)" required></label></div>
+          <button type="button" class="button button-outline" (click)="rules.leaves.splice(i,1)">Bỏ ngày nghỉ</button>
+          </div>
+        }
+        <button type="button" class="button button-outline" (click)="rules.leaves.push({leaveDate:'',startMin:0,endMin:1440})">Thêm lịch nghỉ</button>
+        <p class="muted">Giờ Việt Nam. Chọn 00:00 ở cả hai ô để nghỉ cả ngày.</p>
+      </fieldset>
+      <div class="actions"><button class="button button-primary" [disabled]="form.invalid || busy()">{{current ? 'Lưu hồ sơ' : 'Cấp tài khoản'}}</button>
+        @if (current) { <button type="button" class="button button-outline" [disabled]="busy()" (click)="reset()">Hủy sửa</button> }</div>
+    </form>
+  </section>
+</div>

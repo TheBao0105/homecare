@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="user" viewBox="0 0 24 24">
+    <circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
+  </symbol>
+  <symbol id="clock" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l4 2"/>
+  </symbol>
+  <symbol id="cleaning" viewBox="0 0 24 24">
+    <path d="M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/>
+  </symbol>
+  <symbol id="repair" viewBox="0 0 24 24">
+    <path d="M21 6.5 16.5 11 13 7.5 17.5 3A6.2 6.2 0 0 0 10 11L3 18a2.2 2.2 0 0 0 3 3l7-7a6.2 6.2 0 0 0 8-7.5Z"/>
+  </symbol>
+  <symbol id="maintenance" viewBox="0 0 24 24">
+    <path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z"/><path d="m8.5 11.5 2.5 2.6 5-5"/>
+  </symbol>
+  <symbol id="service" viewBox="0 0 24 24">
+    <path d="M3 10 12 2l9 8v11H3Z"/>
+  </symbol>
+</svg>
