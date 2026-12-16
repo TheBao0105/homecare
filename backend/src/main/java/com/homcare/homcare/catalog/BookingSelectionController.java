@@ -13,7 +13,7 @@ class BookingSelectionController {
     private final String bookingPath;
     private final BookingSelectionService selections;
     BookingSelectionController(BookingSelectionService selections,
-                               @Value("${HOMECARE_BOOKING_PATH:}") String bookingPath) {
+                               @Value("${HOMECARE_BOOKING_PATH:/chon-gio}") String bookingPath) {
         if (!bookingPath.isEmpty() && !bookingPath.matches("/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*")) {
             throw new IllegalArgumentException("HOMECARE_BOOKING_PATH phải là đường dẫn nội bộ.");
         }

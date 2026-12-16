@@ -1,0 +1,177 @@
+<div class="section-heading">
+  <h1>Điều phối đơn</h1>
+  <a class="text-link" routerLink="/tong-quan">Xem tổng quan →</a>
+</div>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+
+<div class="admin-layout">
+  <section class="panel" aria-labelledby="board-title">
+    <div class="section-heading">
+      <h2 id="board-title">Danh sách đơn</h2>
+      <span class="muted" aria-live="polite">{{ total() }} đơn</span>
+    </div>
+    <form (ngSubmit)="search()" role="search">
+      <div class="field-row">
+        <label>Ngày thực hiện
+          <input type="date" name="date" [ngModel]="date()" (ngModelChange)="date.set($event)">
+        </label>
+        <label>Khu vực
+          <select name="area" [ngModel]="areaId()" (ngModelChange)="areaId.set($event)">
+            <option value="">Tất cả khu vực</option>
+            @for (area of areas(); track area.id) { <option [value]="area.id">{{ area.name }}</option> }
+          </select>
+        </label>
+      </div>
+      <label>Trạng thái
+        <select name="status" [ngModel]="status()" (ngModelChange)="status.set($event)">
+          <option value="">Tất cả trạng thái</option>
+          @for (item of statuses; track item) { <option [value]="item">{{ statusLabel[item] }}</option> }
+        </select>
+      </label>
+      <div class="actions">
+        <button type="submit" class="button button-primary" [disabled]="loading()">Lọc đơn</button>
+        <button type="button" class="button button-outline" [disabled]="loading()" (click)="clear()">Xem tất cả</button>
+      </div>
+    </form>
+    @if (loading()) { <p role="status">Đang tải đơn…</p> }
+    <ul class="items">
+      @for (item of bookings(); track item.id) {
+        <li [class.selected]="detail()?.booking?.id === item.id">
+          <div>
+            <strong>{{ item.serviceName }}</strong>
+            <p>{{ slot(item) }} · {{ item.areaName }}</p>
+            <p>{{ item.customerName }}@if (item.technicianName) { · {{ item.technicianName }} }</p>
+            <small>{{ statusLabel[item.status] }}</small>
+            @if (item.status === 'COMPLETED') {
+              <small [class.active]="item.paymentStatus === 'PAID'">{{ paymentLabel[item.paymentStatus] }}</small>
+            }
+          </div>
+          <button type="button" class="button button-outline" [disabled]="busy()" (click)="open(item.id)">Mở đơn</button>
+        </li>
+      } @empty {
+        @if (!loading()) { <li>Không có đơn phù hợp với bộ lọc.</li> }
+      }
+    </ul>
+    <div class="actions pagination">
+      <button type="button" class="button button-outline" [disabled]="loading() || page() === 0" (click)="load(page() - 1)">Trang trước</button>
+      <span class="muted">Trang {{ page() + 1 }} / {{ lastPage + 1 }}</span>
+      <button type="button" class="button button-outline" [disabled]="loading() || page() >= lastPage" (click)="load(page() + 1)">Trang sau</button>
+    </div>
+  </section>
+
+  <section class="panel detail-panel" aria-labelledby="detail-title" aria-live="polite">
+    @if (detail(); as d) {
+      <h2 id="detail-title">Đơn {{ d.booking.id }}</h2>
+      <dl class="facts">
+        <div><dt>Dịch vụ</dt><dd>{{ d.booking.serviceName }} · {{ d.booking.priceVnd | currency:'VND':'symbol':'1.0-0' }}</dd></div>
+        <div><dt>Khoảng giờ dự kiến</dt><dd>{{ slot(d.booking) }} ({{ d.booking.durationMinutes }} phút)</dd></div>
+        <div><dt>Khách hàng</dt><dd>{{ d.booking.customerName }}@if (d.booking.customerPhone) { · {{ d.booking.customerPhone }} }</dd></div>
+        @if (d.booking.customerNote) { <div><dt>Ghi chú của khách</dt><dd>{{ d.booking.customerNote }}</dd></div> }
+        @if (d.booking.technicianNote) { <div><dt>Kết quả từ thợ</dt><dd>{{ d.booking.technicianNote }}</dd></div> }
+        <div><dt>Địa chỉ</dt><dd>{{ d.booking.addressText }} · {{ d.booking.areaName }}</dd></div>
+        <div><dt>Trạng thái</dt><dd><strong>{{ statusLabel[d.booking.status] }}</strong></dd></div>
+        <div><dt>Kết quả phân công</dt>
+          <dd>
+            @if (d.booking.technicianName) { <strong>{{ d.booking.technicianName }}</strong> }
+            @else { Chưa phân công }
+          </dd>
+        </div>
+        <div><dt>Thanh toán</dt><dd>{{ paymentLabel[d.payment.status] }}</dd></div>
+      </dl>
+
+      @if (d.booking.status === 'PENDING' || d.booking.status === 'ASSIGNED') {
+        <h3>{{ d.booking.status === 'PENDING' ? 'Kỹ thuật viên phù hợp' : 'Đổi kỹ thuật viên' }}</h3>
+        @if (d.booking.status === 'ASSIGNED') {
+          <label>Lý do đổi người
+            <select name="preset" (change)="preset($any($event.target).value)">
+              <option value="">Chọn lý do nhanh</option>
+              @for (text of presets; track text) { <option [value]="text">{{ text }}</option> }
+            </select>
+          </label>
+          <label>Ghi chú trong lịch sử đơn
+            <textarea name="reassignReason" rows="2" maxlength="500" [ngModel]="reassignReason()"
+              (ngModelChange)="reassignReason.set($event)" required></textarea>
+          </label>
+        }
+        <ul class="items">
+          @for (s of d.suggestions; track s.technicianId) {
+            <li>
+              <div>
+                <strong>{{ s.fullName }}</strong>
+                <p>{{ s.phone || 'Chưa có số điện thoại' }} · {{ s.jobsThatDay }} việc trong ngày · rảnh {{ slot(d.booking) }}</p>
+              </div>
+              @if (d.booking.status === 'PENDING') {
+                <button type="button" class="button button-primary" [disabled]="busy()"
+                  (click)="assign(d.booking.id, s.technicianId, s.fullName)">Phân công</button>
+              } @else {
+                <button type="button" class="button button-primary" [disabled]="busy() || !reassignReason().trim()"
+                  (click)="reassign(d.booking.id, s.technicianId, s.fullName)">Đổi sang người này</button>
+              }
+            </li>
+          } @empty {
+            <li>Chưa có kỹ thuật viên đúng kỹ năng, khu vực, ca làm và còn trống trong khoảng giờ này.</li>
+          }
+        </ul>
+      }
+
+      @if (d.booking.status === 'ASSIGNED') {
+        <div class="actions">
+          <button type="button" class="button button-gold" [disabled]="busy()"
+            (click)="advance(d.booking.id, 'IN_PROGRESS', 'Đơn đang được thực hiện.')">Bắt đầu thực hiện</button>
+        </div>
+      }
+      @if (d.booking.status === 'IN_PROGRESS') {
+        <div class="actions">
+          <button type="button" class="button button-gold" [disabled]="busy()"
+            (click)="advance(d.booking.id, 'COMPLETED', 'Đơn đã hoàn thành. Hãy ghi nhận tiền thu.')">Hoàn thành đơn</button>
+        </div>
+      }
+
+      @if (d.booking.status === 'COMPLETED') {
+        <h3>Thanh toán tại nhà</h3>
+        @if (d.payment.status === 'PAID') {
+          <p class="notice success">Đã thu {{ d.payment.amountVnd | currency:'VND':'symbol':'1.0-0' }}@if (d.payment.paidAt) { lúc {{ stamp(d.payment.paidAt) }} }.</p>
+        } @else {
+          <form (ngSubmit)="collect(d.booking.id)">
+            <label>Số tiền đã thu (₫)
+              <input type="number" name="collected" min="0" max="1000000000" step="1000" required
+                [ngModel]="collected()" (ngModelChange)="collected.set($event)">
+            </label>
+            <div class="actions">
+              <button type="submit" class="button button-gold" [disabled]="busy()">Ghi nhận đã thu</button>
+            </div>
+          </form>
+        }
+        @if (d.review) {
+          <h3>Đánh giá của khách</h3>
+          <p>{{ d.review.rating }}/5 sao@if (d.review.comment) { · “{{ d.review.comment }}” }</p>
+        }
+      }
+
+      @if (d.booking.status === 'PENDING' || d.booking.status === 'ASSIGNED' || d.booking.status === 'IN_PROGRESS') {
+        <details class="cancel">
+          <summary>Hủy đơn</summary>
+          <label>Lý do hủy
+            <textarea name="cancelReason" rows="2" maxlength="500" [ngModel]="cancelReason()"
+              (ngModelChange)="cancelReason.set($event)"></textarea>
+          </label>
+          <div class="actions">
+            <button type="button" class="button button-danger" [disabled]="busy() || !cancelReason().trim()"
+              (click)="cancel(d.booking.id)">Xác nhận hủy đơn</button>
+          </div>
+        </details>
+      }
+
+      <h3>Lịch sử đơn</h3>
+      <ol class="history">
+        @for (h of d.history; track $index) {
+          <li><time>{{ stamp(h.at) }}</time> <strong>{{ h.actor }}</strong>: {{ h.detail }}</li>
+        } @empty { <li>Chưa có lịch sử.</li> }
+      </ol>
+    } @else {
+      <h2 id="detail-title">Chi tiết đơn</h2>
+      <p class="muted">Chọn một đơn bên trái để xem kỹ thuật viên phù hợp, khoảng giờ dự kiến và kết quả phân công.</p>
+    }
+  </section>
+</div>

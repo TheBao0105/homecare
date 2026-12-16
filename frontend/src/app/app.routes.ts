@@ -27,6 +27,11 @@ export const routes: Routes = [
   { path: 'dang-nhap', loadComponent: () => import('./features/auth/auth').then(m => m.AuthPage) },
   { path: 'dang-ky', data: { register: true }, loadComponent: () => import('./features/auth/auth').then(m => m.AuthPage) },
   { path: 'tai-khoan', canActivate: [access()], loadComponent: () => import('./features/account/account').then(m => m.AccountPage) },
+  { path: 'chon-gio', canActivate: [access('CUSTOMER')], loadComponent: () => import('./features/booking/booking').then(m => m.BookingTimePage) },
+  { path: 'viec-cua-toi', canActivate: [access('TECHNICIAN')], loadComponent: () => import('./features/booking/jobs').then(m => m.JobsPage) },
+  { path: 'don-cua-toi', canActivate: [access('CUSTOMER')], loadComponent: () => import('./features/orders/orders').then(m => m.OrdersPage) },
+  { path: 'dieu-phoi', canActivate: [access('ADMIN')], loadComponent: () => import('./features/dispatch/dispatch').then(m => m.DispatchPage) },
+  { path: 'tong-quan', canActivate: [access('ADMIN')], loadComponent: () => import('./features/dashboard/dashboard').then(m => m.DashboardPage) },
   { path: 'quan-tri', canActivate: [access('ADMIN')], loadComponent: () => import('./features/catalog-admin/admin').then(m => m.AdminPage) },
   { path: '**', redirectTo: 'dich-vu' },
 ];
