@@ -1,8 +1,8 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "HomeCare · Tài khoản, danh mục và đội kỹ thuật",
-    "version": "1.1"
+    "title": "HomeCare · Tài khoản, danh mục, đội kỹ thuật, điều phối và thanh toán",
+    "version": "1.2"
   },
   "servers": [
     {
@@ -222,13 +222,19 @@
       "put": {
         "summary": "Đổi mật khẩu của tài khoản đang đăng nhập",
         "description": "Dành cho mọi vai trò. Mật khẩu mới phải khác mật khẩu hiện tại và không vượt quá 72 byte UTF-8.",
-        "security": [{ "session": [] }],
+        "security": [
+          {
+            "session": []
+          }
+        ],
         "parameters": [
           {
             "in": "header",
             "name": "X-XSRF-TOKEN",
             "required": true,
-            "schema": { "type": "string" },
+            "schema": {
+              "type": "string"
+            },
             "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
           }
         ],
@@ -238,20 +244,42 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["currentPassword", "newPassword"],
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
                 "properties": {
-                  "currentPassword": { "type": "string", "format": "password", "writeOnly": true, "maxLength": 72 },
-                  "newPassword": { "type": "string", "format": "password", "writeOnly": true, "minLength": 10, "maxLength": 72 }
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "maxLength": 72
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 10,
+                    "maxLength": 72
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "204": { "description": "Đã đổi mật khẩu và thu hồi mọi phiên của tài khoản." },
-          "400": { "description": "Sai mật khẩu hiện tại hoặc mật khẩu mới không hợp lệ." },
-          "401": { "description": "Cần đăng nhập lại." },
-          "403": { "description": "Token CSRF không hợp lệ." }
+          "204": {
+            "description": "Đã đổi mật khẩu và thu hồi mọi phiên của tài khoản."
+          },
+          "400": {
+            "description": "Sai mật khẩu hiện tại hoặc mật khẩu mới không hợp lệ."
+          },
+          "401": {
+            "description": "Cần đăng nhập lại."
+          },
+          "403": {
+            "description": "Token CSRF không hợp lệ."
+          }
         }
       }
     },
@@ -686,12 +714,46 @@
       "get": {
         "summary": "Tìm tài khoản khách hàng",
         "description": "Quyền ADMIN. Tìm theo tên, email hoặc số điện thoại. Bỏ enabled để lấy cả hai trạng thái.",
-        "security": [{ "session": [] }],
+        "security": [
+          {
+            "session": []
+          }
+        ],
         "parameters": [
-          { "in": "query", "name": "q", "schema": { "type": "string", "maxLength": 254 } },
-          { "in": "query", "name": "enabled", "schema": { "type": "boolean" } },
-          { "in": "query", "name": "page", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
-          { "in": "query", "name": "size", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10 } }
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "maxLength": 254
+            }
+          },
+          {
+            "in": "query",
+            "name": "enabled",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -700,16 +762,29 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["items", "total"],
+                  "required": [
+                    "items",
+                    "total"
+                  ],
                   "properties": {
-                    "items": { "type": "array", "items": { "$ref": "#/components/schemas/Customer" } },
-                    "total": { "type": "integer", "format": "int64" }
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Customer"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
                   }
                 }
               }
             }
           },
-          "default": { "description": "400 bộ lọc không hợp lệ, 401 chưa đăng nhập, 403 thiếu quyền." }
+          "default": {
+            "description": "400 bộ lọc không hợp lệ, 401 chưa đăng nhập, 403 thiếu quyền."
+          }
         }
       }
     },
@@ -717,25 +792,62 @@
       "put": {
         "summary": "Khóa hoặc mở khóa tài khoản khách hàng",
         "description": "Quyền ADMIN. Khi thay đổi trạng thái, các phiên cũ mất hiệu lực.",
-        "security": [{ "session": [] }],
+        "security": [
+          {
+            "session": []
+          }
+        ],
         "parameters": [
-          { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "in": "header", "name": "X-XSRF-TOKEN", "required": true, "schema": { "type": "string" } }
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "type": "object", "required": ["enabled"], "properties": { "enabled": { "type": "boolean" } } }
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
             }
           }
         },
         "responses": {
           "200": {
             "description": "Trạng thái hiện tại",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Customer" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
           },
-          "default": { "description": "400 dữ liệu sai, 401 chưa đăng nhập, 403 thiếu quyền hoặc sai CSRF, 404 không tìm thấy khách hàng." }
+          "default": {
+            "description": "400 dữ liệu sai, 401 chưa đăng nhập, 403 thiếu quyền hoặc sai CSRF, 404 không tìm thấy khách hàng."
+          }
         }
       }
     },
@@ -848,8 +960,21 @@
             "application/json": {
               "schema": {
                 "allOf": [
-                  { "$ref": "#/components/schemas/ServiceInput" },
-                  { "type": "object", "required": ["revision"], "properties": { "revision": { "type": "integer", "minimum": 0 } } }
+                  {
+                    "$ref": "#/components/schemas/ServiceInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "revision"
+                    ],
+                    "properties": {
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
                 ]
               }
             }
@@ -1182,6 +1307,525 @@
           }
         }
       }
+    },
+    "/admin/dispatch/bookings": {
+      "get": {
+        "summary": "Danh sách đơn cho điều phối",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Ngày thực hiện, định dạng yyyy-MM-dd"
+          },
+          {
+            "in": "query",
+            "name": "areaId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã khu vực"
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BookingStatus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Trang bắt đầu từ 0"
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "1 đến 100, mặc định 20"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/dispatch/bookings/{id}": {
+      "get": {
+        "summary": "Chi tiết đơn: kỹ thuật viên phù hợp, khoảng giờ, kết quả phân công, thanh toán, đánh giá và lịch sử",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/dispatch/bookings/{id}/assign": {
+      "post": {
+        "summary": "Phân công kỹ thuật viên cho đơn chờ",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "technicianId"
+                ],
+                "properties": {
+                  "technicianId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/dispatch/bookings/{id}/reassign": {
+      "post": {
+        "summary": "Đổi kỹ thuật viên, lý do được ghi vào lịch sử đơn",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "technicianId",
+                  "reason"
+                ],
+                "properties": {
+                  "technicianId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/dispatch/bookings/{id}/status": {
+      "post": {
+        "summary": "Chuyển trạng thái: IN_PROGRESS, COMPLETED hoặc CANCELLED (cần lý do)",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "$ref": "#/components/schemas/BookingStatus"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/dispatch/bookings/{id}/payment": {
+      "post": {
+        "summary": "Ghi nhận đã thu tiền tại nhà (PAID), một lần và chỉ khi đơn đã hoàn thành",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amountVnd": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0,
+                    "maximum": 1000000000,
+                    "description": "Bỏ trống để dùng giá của đơn"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/admin/dashboard": {
+      "get": {
+        "summary": "Đơn chờ, đơn hoàn thành và tiền đã thu theo khoảng ngày",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền ADMIN",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Từ ngày yyyy-MM-dd, mặc định 6 ngày trước ngày kết thúc"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Đến ngày yyyy-MM-dd, mặc định hôm nay"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/orders": {
+      "get": {
+        "summary": "Đơn của khách hàng đang đăng nhập",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Order"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/account/orders/{id}/review": {
+      "post": {
+        "summary": "Gửi đánh giá một lần cho đơn đã hoàn thành của chính mình",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Quyền CUSTOMER",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rating"
+                ],
+                "properties": {
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã ghi nhận"
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1195,13 +1839,31 @@
     "schemas": {
       "Customer": {
         "type": "object",
-        "required": ["id", "email", "fullName", "enabled"],
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "enabled"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "email": { "type": "string", "format": "email" },
-          "fullName": { "type": "string" },
-          "phone": { "type": "string", "nullable": true },
-          "enabled": { "type": "boolean" }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "enabled": {
+            "type": "boolean"
+          }
         }
       },
       "Account": {
@@ -1688,6 +2350,276 @@
             "items": {
               "$ref": "#/components/schemas/Assignment"
             }
+          }
+        }
+      },
+      "BookingStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ASSIGNED",
+          "IN_PROGRESS",
+          "COMPLETED",
+          "CANCELLED"
+        ]
+      },
+      "PaymentStatus": {
+        "type": "string",
+        "enum": [
+          "UNPAID",
+          "PAID"
+        ]
+      },
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaName": {
+            "type": "string"
+          },
+          "addressText": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ"
+          },
+          "durationMinutes": {
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookingStatus"
+          },
+          "technicianId": {
+            "type": "string",
+            "nullable": true
+          },
+          "technicianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paymentStatus": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        }
+      },
+      "BookingPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Booking"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Suggestion": {
+        "type": "object",
+        "properties": {
+          "technicianId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobsThatDay": {
+            "type": "integer"
+          }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer"
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ"
+          }
+        }
+      },
+      "BookingDetail": {
+        "type": "object",
+        "properties": {
+          "booking": {
+            "$ref": "#/components/schemas/Booking"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/PaymentStatus"
+              },
+              "amountVnd": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "paidAt": {
+                "allOf": [
+                  {
+                    "type": "string",
+                    "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ"
+                  }
+                ],
+                "nullable": true
+              }
+            }
+          },
+          "review": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              }
+            ],
+            "nullable": true
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ"
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "areaName": {
+            "type": "string"
+          },
+          "addressText": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookingStatus"
+          },
+          "technicianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceVnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paymentStatus": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "review": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              }
+            ],
+            "nullable": true
+          },
+          "canReview": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DashboardSummary": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "pendingOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completedOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "collectedVnd": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

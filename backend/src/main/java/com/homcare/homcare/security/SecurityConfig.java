@@ -38,6 +38,11 @@ class SecurityConfig {
                         .requestMatchers("/api/account/addresses", "/api/account/addresses/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/account/booking-selection").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/account/assignments").hasRole("TECHNICIAN")
+                        .requestMatchers(HttpMethod.GET, "/api/account/orders").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/account/bookings", "/api/account/orders/*/cancel").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/account/jobs").hasRole("TECHNICIAN")
+                        .requestMatchers(HttpMethod.POST, "/api/account/jobs/*/start", "/api/account/jobs/*/complete").hasRole("TECHNICIAN")
+                        .requestMatchers(HttpMethod.POST, "/api/account/orders/*/review").hasRole("CUSTOMER")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, failure) -> response.setStatus(401))

@@ -1,0 +1,60 @@
+package com.homcare.homcare.dispatch;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Read model of hc_bookings shared by the dispatch board, the customer view and the dispatch flow. */
+@Component
+public class Bookings {
+    public record Booking(String id, String customerId, String customerName, String customerPhone,
+                          String serviceId, String serviceName, String areaId, String areaName,
+                          String addressText, LocalDateTime startsAt, LocalDateTime endsAt,
+                          int durationMinutes, BookingStatus status, String technicianId,
+                          String technicianName, long priceVnd, String paymentStatus, int revision, String customerNote,
+                          String technicianNote) {}
+
+    static final String SELECT = """
+            SELECT b.id, b.customer_id, c.full_name AS customer_name, c.phone AS customer_phone,
+                   b.service_id, b.service_name, b.area_id, b.area_name, b.address_text,
+                   b.starts_on, b.starts_time, b.duration_minutes, b.status, b.technician_id,
+                   t.full_name AS technician_name, b.price_vnd,
+                   COALESCE(p.status, 'UNPAID') AS payment_status, b.revision,
+                   b.customer_note, b.technician_note
+            """;
+    static final String FROM = """
+            FROM hc_bookings b
+            JOIN hc_accounts c ON c.id = b.customer_id
+            LEFT JOIN hc_accounts t ON t.id = b.technician_id
+            LEFT JOIN hc_booking_payment p ON p.booking_id = b.id
+            """;
+
+    static final RowMapper<Booking> MAPPER = (rs, row) -> {
+        LocalDateTime start = rs.getDate("starts_on").toLocalDate().atTime(rs.getTime("starts_time").toLocalTime());
+        int minutes = rs.getInt("duration_minutes");
+        return new Booking(rs.getString("id"), rs.getString("customer_id"), rs.getString("customer_name"),
+                rs.getString("customer_phone"), rs.getString("service_id"), rs.getString("service_name"),
+                rs.getString("area_id"), rs.getString("area_name"), rs.getString("address_text"),
+                start, start.plusMinutes(minutes), minutes, BookingStatus.valueOf(rs.getString("status")),
+                rs.getString("technician_id"), rs.getString("technician_name"), rs.getLong("price_vnd"),
+                rs.getString("payment_status"), rs.getInt("revision"), rs.getString("customer_note"),
+                rs.getString("technician_note"));
+    };
+
+    private final JdbcClient db;
+
+    Bookings(JdbcClient db) {
+        this.db = db;
+    }
+
+    public Optional<Booking> find(String id) {
+        return db.sql(SELECT + FROM + " WHERE b.id = ?").param(id).query(MAPPER).optional();
+    }
+
+    public Booking require(String id) {
+        return find(id).orElseThrow(() -> Problems.notFound("Không tìm thấy đơn."));
+    }
+}
