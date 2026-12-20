@@ -1,0 +1,167 @@
+package com.homcare.homcare.booking;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+import com.homcare.homcare.account.TechnicianService;
+import com.homcare.homcare.booking.BookingStore.Booking;
+import com.homcare.homcare.booking.BookingStore.Detail;
+import com.homcare.homcare.booking.BookingStore.Page;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * API lõi cho điều phối (TV3 gọi từ màn hình điều phối): gợi ý thợ, phân công, đổi thợ và hủy đơn.
+ *
+ * <p>Chống trùng giờ: mọi thao tác ghi lịch đều khóa dòng đơn rồi gọi TechnicianService.lockCalendar
+ * trong cùng giao dịch. Hai yêu cầu phân công cùng một thợ vì thế chạy lần lượt; yêu cầu sau
+ * thấy dòng lịch vừa được ghi và bị từ chối với mã SCHEDULE_CONFLICT.
+ */
+@Service
+class DispatchService {
+    record AssignRequest(@NotNull UUID technicianId) {}
+
+    record ReassignRequest(@NotNull UUID technicianId, @NotBlank @Size(max = 500) String reason) {}
+
+    record CancelRequest(@NotBlank @Size(max = 500) String reason) {}
+
+    record Candidate(String id, String fullName, String phone, boolean available, String reason, int jobsThatDay) {}
+
+    private final BookingStore store;
+    private final BookingPolicy policy;
+    private final TechnicianService team;
+    private final JdbcClient db;
+
+    DispatchService(BookingStore store, BookingPolicy policy, TechnicianService team, JdbcClient db) {
+        this.store = store;
+        this.policy = policy;
+        this.team = team;
+        this.db = db;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Booking> page(BookingStatus status, LocalDate date, String areaId, String query, int page, int size) {
+        return store.adminPage(status, date, areaId, query, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Detail detail(String id) {
+        return detail(store.require(id, b -> true));
+    }
+
+    /**
+     * Thợ có kỹ năng làm dịch vụ và phụ trách khu vực của đơn, kèm lý do nếu chưa phân công được.
+     * Người phù hợp xếp trước, ưu tiên người ít việc trong ngày.
+     */
+    @Transactional(readOnly = true)
+    public List<Candidate> candidates(String bookingId) {
+        Booking b = store.require(bookingId, x -> true);
+        List<String> ids = db.sql("""
+                SELECT s.technician_id FROM hc_technician_skill s
+                JOIN hc_technician_area a ON a.technician_id = s.technician_id AND a.area_id = :area
+                WHERE s.service_id = :service
+                """).param("area", b.areaId()).param("service", b.serviceId()).query(String.class).list();
+        List<Candidate> result = new ArrayList<>();
+        for (String id : ids) {
+            if (b.assignedTo(id)) continue;
+            var profile = team.detail(id).profile();
+            String reason = null;
+            if (!profile.enabled() || !profile.accepting()) {
+                reason = "Tạm ngừng nhận việc";
+            } else if (!team.availableByRoster(id, b.serviceId(), b.areaId(), b.startsAt(), b.endsAt())) {
+                reason = "Ngoài ca làm hoặc đang nghỉ";
+            } else if (!store.calendarConflicts(id, b.startsAt(), b.endsAt(), b.id()).isEmpty()) {
+                reason = "Trùng lịch với đơn khác";
+            }
+            result.add(new Candidate(id, profile.fullName(), profile.phone(), reason == null, reason,
+                    store.jobsOn(id, b.startsAt().toLocalDate())));
+        }
+        result.sort(Comparator.comparing((Candidate c) -> !c.available())
+                .thenComparingInt(Candidate::jobsThatDay)
+                .thenComparing(Candidate::fullName));
+        return result;
+    }
+
+    @Transactional
+    public Detail assign(Actor admin, String bookingId, String technicianId) {
+        Booking b = store.lock(bookingId, x -> true);
+        if (b.status() != BookingStatus.PENDING) {
+            throw BookingStore.conflict("INVALID_TRANSITION", "Chỉ phân công được đơn đang chờ xác nhận.");
+        }
+        requireFuture(b);
+        team.lockCalendar(technicianId);
+        requireAvailable(b, technicianId);
+        store.holdCalendar(b, technicianId);
+        store.setTechnician(b.id(), technicianId);
+        store.transition(b, BookingStatus.CONFIRMED, "ASSIGNED", admin, technicianId, null);
+        return detail(store.require(bookingId, x -> true));
+    }
+
+    @Transactional
+    public Detail reassign(Actor admin, String bookingId, String technicianId, String reason) {
+        Booking b = store.lock(bookingId, x -> true);
+        if (b.status() != BookingStatus.CONFIRMED || b.technician() == null) {
+            throw BookingStore.conflict("INVALID_TRANSITION", "Chỉ đổi thợ cho đơn đã xác nhận và chưa bắt đầu.");
+        }
+        if (b.assignedTo(technicianId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hãy chọn kỹ thuật viên khác người đang nhận đơn.");
+        }
+        requireFuture(b);
+        // Khóa hai thợ theo cùng một thứ tự để hai lần đổi chéo không chờ nhau mãi.
+        String previous = b.technician().id();
+        for (String id : previous.compareTo(technicianId) < 0
+                ? List.of(previous, technicianId) : List.of(technicianId, previous)) {
+            team.lockCalendar(id);
+        }
+        requireAvailable(b, technicianId);
+        store.moveCalendar(b.id(), technicianId);
+        store.setTechnician(b.id(), technicianId);
+        store.recordEvent(b.id(), "REASSIGNED", b.status(), b.status(), admin, technicianId, reason.strip());
+        return detail(store.require(bookingId, x -> true));
+    }
+
+    @Transactional
+    public Detail cancel(Actor admin, String bookingId, String reason) {
+        Booking b = store.lock(bookingId, x -> true);
+        if (b.status() != BookingStatus.PENDING && b.status() != BookingStatus.CONFIRMED) {
+            throw BookingStore.conflict("INVALID_TRANSITION", "Đơn đang ở trạng thái "
+                    + BookingStore.label(b.status()) + " nên không thể hủy.");
+        }
+        store.releaseCalendar(b.id());
+        store.transition(b, BookingStatus.CANCELLED, "CANCELLED", admin, null, reason.strip());
+        return detail(store.require(bookingId, x -> true));
+    }
+
+    private void requireFuture(Booking b) {
+        if (!b.startsAt().isAfter(policy.now())) {
+            throw BookingStore.conflict("BOOKING_EXPIRED", "Đơn đã qua giờ hẹn. Hãy hủy hoặc liên hệ khách để đặt lại.");
+        }
+    }
+
+    /** Gọi sau lockCalendar để kết quả kiểm tra không thay đổi tới khi giao dịch kết thúc. */
+    private void requireAvailable(Booking b, String technicianId) {
+        if (!team.availableByRoster(technicianId, b.serviceId(), b.areaId(), b.startsAt(), b.endsAt())) {
+            throw BookingStore.conflict("TECHNICIAN_UNAVAILABLE",
+                    "Kỹ thuật viên không có kỹ năng, khu vực hoặc ca làm phù hợp với đơn này.");
+        }
+        List<String> conflicts = store.calendarConflicts(technicianId, b.startsAt(), b.endsAt(), b.id());
+        if (!conflicts.isEmpty()) {
+            var error = BookingStore.conflict("SCHEDULE_CONFLICT", "Kỹ thuật viên đã có lịch trùng khung giờ này.");
+            error.getBody().setProperty("details", conflicts);
+            throw error;
+        }
+    }
+
+    private Detail detail(Booking b) {
+        return new Detail(b, store.history(b.id()), policy.customerMayCancel(b.status(), b.startsAt()));
+    }
+}

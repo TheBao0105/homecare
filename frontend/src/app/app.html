@@ -10,6 +10,12 @@
         @if (user.role === 'ADMIN' && !user.mustChangePassword) {
           <a routerLink="/quan-tri" routerLinkActive="current" ariaCurrentWhenActive="page">Quản trị</a>
         }
+        @if (user.role === 'CUSTOMER') {
+          <a routerLink="/lich-hen" routerLinkActive="current" ariaCurrentWhenActive="page">Lịch hẹn</a>
+        }
+        @if (user.role === 'TECHNICIAN' && !user.mustChangePassword) {
+          <a routerLink="/cong-viec" routerLinkActive="current" ariaCurrentWhenActive="page">Công việc</a>
+        }
         <a class="account-link" routerLink="/tai-khoan" routerLinkActive="current" ariaCurrentWhenActive="page">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#user"/></svg>Tài khoản
         </a>
