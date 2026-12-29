@@ -13,10 +13,11 @@
           <a routerLink="/quan-tri" routerLinkActive="current" ariaCurrentWhenActive="page">Quản trị</a>
         }
         @if (user.role === 'CUSTOMER' && !user.mustChangePassword) {
+          <a routerLink="/lich-hen" routerLinkActive="current" ariaCurrentWhenActive="page">Lịch hẹn</a>
           <a routerLink="/don-cua-toi" routerLinkActive="current" ariaCurrentWhenActive="page">Đơn của tôi</a>
         }
         @if (user.role === 'TECHNICIAN' && !user.mustChangePassword) {
-          <a routerLink="/viec-cua-toi" routerLinkActive="current" ariaCurrentWhenActive="page">Việc của tôi</a>
+          <a routerLink="/cong-viec" routerLinkActive="current" ariaCurrentWhenActive="page">Công việc</a>
         }
         <a class="account-link" routerLink="/tai-khoan" routerLinkActive="current" ariaCurrentWhenActive="page">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#user"/></svg>Tài khoản

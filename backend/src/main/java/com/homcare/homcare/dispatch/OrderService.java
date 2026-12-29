@@ -3,6 +3,7 @@ package com.homcare.homcare.dispatch;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.homcare.homcare.booking.BookingPolicy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -20,14 +21,17 @@ class OrderService {
     private final JdbcClient db;
     private final BookingHistory history;
 
-    OrderService(JdbcClient db, BookingHistory history) {
+    private final BookingPolicy policy;
+
+    OrderService(JdbcClient db, BookingHistory history, BookingPolicy policy) {
+        this.policy = policy;
         this.db = db;
         this.history = history;
     }
 
     List<Order> list(String customerId) {
         return db.sql("""
-                SELECT b.id, b.service_name, b.area_name, b.address_text, b.starts_on, b.starts_time,
+                SELECT b.id, b.service_name, b.area_name, b.street_address AS address_text, b.starts_on, b.starts_time,
                        b.duration_minutes, b.status, t.full_name AS technician_name, b.price_vnd,
                        COALESCE(p.status,'UNPAID') AS payment_status,
                        r.rating, r.comment, r.created_ms
@@ -40,14 +44,14 @@ class OrderService {
                 OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY
                 """).param(customerId).query((rs, row) -> {
             var start = rs.getDate("starts_on").toLocalDate().atTime(rs.getTime("starts_time").toLocalTime());
-            var status = BookingStatus.valueOf(rs.getString("status"));
+            var status = BookingStatus.fromDatabase(rs.getString("status"));
             Review review = rs.getObject("rating") == null ? null : new Review(rs.getInt("rating"),
                     rs.getString("comment"), DispatchService.local(rs.getLong("created_ms")));
             return new Order(rs.getString("id"), rs.getString("service_name"), rs.getString("area_name"),
                     rs.getString("address_text"), start, start.plusMinutes(rs.getInt("duration_minutes")), status,
                     rs.getString("technician_name"), rs.getLong("price_vnd"), rs.getString("payment_status"),
                     review, status == BookingStatus.COMPLETED && review == null,
-                    status == BookingStatus.PENDING || status == BookingStatus.ASSIGNED);
+                    policy.customerMayCancel(com.homcare.homcare.booking.BookingStatus.valueOf(rs.getString("status")), start));
         }).list();
     }
 

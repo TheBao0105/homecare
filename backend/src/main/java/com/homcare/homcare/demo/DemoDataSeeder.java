@@ -67,12 +67,12 @@ class DemoDataSeeder implements ApplicationRunner {
                     """).params(ADDRESS, CUSTOMER, AREA, "Nhà", STREET).update();
         }
         var today = LocalDate.now(VIETNAM);
-        pending("DEMO-0001", CLEANING, today.plusDays(1), LocalTime.of(9, 0));
-        pending("DEMO-0002", AIRCON, today.plusDays(1), LocalTime.of(14, 0));
-        pending("DEMO-0003", CLEANING, today.plusDays(2), LocalTime.of(10, 0));
-        assigned("DEMO-0004", CLEANING, today.plusDays(1), LocalTime.of(8, 0));
-        completed("DEMO-0005", AIRCON, today.minusDays(1), LocalTime.of(9, 0), TECH1, true);
-        completed("DEMO-0006", CLEANING, today.minusDays(2), LocalTime.of(13, 0), TECH2, false);
+        pending("00000000-0000-4000-8000-0000000000b1", CLEANING, today.plusDays(1), LocalTime.of(9, 0));
+        pending("00000000-0000-4000-8000-0000000000b2", AIRCON, today.plusDays(1), LocalTime.of(14, 0));
+        pending("00000000-0000-4000-8000-0000000000b3", CLEANING, today.plusDays(2), LocalTime.of(10, 0));
+        assigned("00000000-0000-4000-8000-0000000000b4", CLEANING, today.plusDays(1), LocalTime.of(8, 0));
+        completed("00000000-0000-4000-8000-0000000000b5", AIRCON, today.minusDays(1), LocalTime.of(9, 0), TECH1, true);
+        completed("00000000-0000-4000-8000-0000000000b6", CLEANING, today.minusDays(2), LocalTime.of(13, 0), TECH2, false);
         LOG.info("Demo data is ready. Sign in with {}, {}, {} or {} using the shared demo password.",
                 ADMIN_EMAIL, CUSTOMER_EMAIL, TECH1_EMAIL, TECH2_EMAIL);
     }
@@ -128,13 +128,16 @@ class DemoDataSeeder implements ApplicationRunner {
         if (count("SELECT COUNT(*) FROM hc_bookings WHERE id=?", id) > 0) return false;
         var s = db.sql("SELECT name, price_vnd, duration_minutes FROM hc_services WHERE id=?").param(serviceId)
                 .query((rs, row) -> new Service(rs.getString(1), rs.getLong(2), rs.getInt(3))).single();
+        var end = day.atTime(time).plusMinutes(s.minutes());
         db.sql("""
                 INSERT INTO hc_bookings(id,customer_id,service_id,area_id,service_name,price_vnd,duration_minutes,
-                    address_text,area_name,starts_on,starts_time,status,technician_id,created_ms,completed_ms)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    street_address,area_name,starts_on,starts_time,status,technician_id,created_ms,updated_ms,
+                    address_id,address_label,category_code,unit,ends_on,ends_time,customer_note,revision)
+                SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Nhà',category_code,unit,?,?,'',0 FROM hc_services WHERE id=?
                 """).params(id, CUSTOMER, serviceId, AREA, s.name(), s.price(), s.minutes(), STREET, AREA_NAME,
-                day, time, status, technicianId, createdMs, completedMs).update();
-        log(id, createdMs, CUSTOMER, CUSTOMER_NAME, "CREATED", "Khách đặt lịch " + s.name() + ".");
+                day, time, status, technicianId, createdMs, completedMs == null ? createdMs : completedMs,
+                ADDRESS, end.toLocalDate(), end.toLocalTime(), serviceId).update();
+        event(id, 1, createdMs, "CREATED", null, "PENDING", null);
         return true;
     }
 
@@ -144,7 +147,7 @@ class DemoDataSeeder implements ApplicationRunner {
 
     private void assigned(String id, String serviceId, LocalDate day, LocalTime time) {
         long created = System.currentTimeMillis() - 7_200_000L;
-        if (!insertBooking(id, serviceId, day, time, "ASSIGNED", TECH1, null, created)) return;
+        if (!insertBooking(id, serviceId, day, time, "CONFIRMED", TECH1, null, created)) return;
         var start = day.atTime(time);
         int minutes = db.sql("SELECT duration_minutes FROM hc_bookings WHERE id=?").param(id)
                 .query(Integer.class).single();
@@ -154,7 +157,7 @@ class DemoDataSeeder implements ApplicationRunner {
                     starts_on,starts_time,ends_on,ends_time) VALUES(?,?,?,?,?,?,?,?)
                 """).params(id, TECH1, serviceId, AREA, start.toLocalDate(), start.toLocalTime(),
                 end.toLocalDate(), end.toLocalTime()).update();
-        log(id, created + 60_000L, ADMIN, ADMIN_NAME, "ASSIGNED", "Phân công Thợ Minh.");
+        event(id, 2, created + 60_000L, "ASSIGNED", "PENDING", "CONFIRMED", TECH1);
     }
 
     private void completed(String id, String serviceId, LocalDate day, LocalTime time, String technicianId,
@@ -162,10 +165,9 @@ class DemoDataSeeder implements ApplicationRunner {
         long created = day.atTime(time).atZone(VIETNAM).toInstant().toEpochMilli() - 86_400_000L;
         long done = day.atTime(time).plusHours(2).atZone(VIETNAM).toInstant().toEpochMilli();
         if (!insertBooking(id, serviceId, day, time, "COMPLETED", technicianId, done, created)) return;
-        String tech = TECH1.equals(technicianId) ? "Thợ Minh" : "Thợ Lan";
-        log(id, created + 60_000L, ADMIN, ADMIN_NAME, "ASSIGNED", "Phân công " + tech + ".");
-        log(id, done - 3_600_000L, ADMIN, ADMIN_NAME, "IN_PROGRESS", "Bắt đầu thực hiện.");
-        log(id, done, ADMIN, ADMIN_NAME, "COMPLETED", "Hoàn thành đơn.");
+        event(id, 2, created + 60_000L, "ASSIGNED", "PENDING", "CONFIRMED", technicianId);
+        event(id, 3, done - 3_600_000L, "STARTED", "CONFIRMED", "IN_PROGRESS", technicianId);
+        event(id, 4, done, "COMPLETED", "IN_PROGRESS", "COMPLETED", technicianId);
         if (paid) {
             long price = db.sql("SELECT price_vnd FROM hc_bookings WHERE id=?").param(id).query(Long.class).single();
             db.sql("""
@@ -174,6 +176,15 @@ class DemoDataSeeder implements ApplicationRunner {
                     """).params(id, price, done + 600_000L, ADMIN).update();
             log(id, done + 600_000L, ADMIN, ADMIN_NAME, "PAID", "Ghi nhận đã thu tiền tại nhà.");
         }
+    }
+
+    private void event(String id, int seq, long at, String action, String from, String to, String technician) {
+        db.sql("""
+                INSERT INTO hc_booking_events(id, booking_id, seq, action, from_status, to_status,
+                    actor_id, actor_role, technician_id, created_ms)
+                VALUES(?,?,?,?,?,?,?,?,?,?)
+                """).params(UUID.randomUUID().toString(), id, seq, action, from, to,
+                seq == 1 ? CUSTOMER : ADMIN, seq == 1 ? "CUSTOMER" : "ADMIN", technician, at).update();
     }
 
     private void log(String bookingId, long at, String actorId, String actorName, String action, String detail) {

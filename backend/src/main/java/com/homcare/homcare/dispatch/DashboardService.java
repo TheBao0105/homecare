@@ -35,7 +35,7 @@ class DashboardService {
                 SELECT COUNT(*) FROM hc_bookings WHERE status='PENDING' AND starts_on>=? AND starts_on<=?
                 """).params(start, end).query(Long.class).single();
         long completed = db.sql("""
-                SELECT COUNT(*) FROM hc_bookings WHERE status='COMPLETED' AND completed_ms>=? AND completed_ms<?
+                SELECT COUNT(*) FROM hc_bookings WHERE status='COMPLETED' AND updated_ms>=? AND updated_ms<?
                 """).params(fromMs, toMs).query(Long.class).single();
         long collected = db.sql("""
                 SELECT COALESCE(SUM(amount_vnd),0) FROM hc_booking_payment

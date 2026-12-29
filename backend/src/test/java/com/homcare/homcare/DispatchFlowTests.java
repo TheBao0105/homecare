@@ -35,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
         "spring.datasource.password=${HOMECARE_TEST_DB_PASSWORD:}",
         "HOMECARE_ADMIN_EMAIL=administrator@example.test",
         "HOMECARE_ADMIN_PASSWORD=initial-admin-test-password",
+        "homecare.booking.start-early-minutes=5760", // Allow the worker test to run before its future slot.
         "spring.flyway.locations=classpath:db/migration,classpath:db/demo"
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -45,7 +46,7 @@ class DispatchFlowTests {
     private static final String ADMIN_PASSWORD = "only-for-integration-tests";
     private static final String AREA = "00000000-0000-4000-8000-000000000001";
     private static final String SERVICE = "00000000-0000-4000-8000-000000000011";
-    private static final LocalDate DAY = LocalDate.of(2099, 2, 2);
+    private static final LocalDate DAY = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(3);
     private static final String BOARD = "/admin/dispatch/bookings";
 
     @LocalServerPort
@@ -70,11 +71,11 @@ class DispatchFlowTests {
         var admin = new Browser();
         assertThat(admin.login(ADMIN_EMAIL, ADMIN_PASSWORD).statusCode()).isEqualTo(204);
         var customer = new Browser();
-        String customerId = register(customer);
+        register(customer);
         String tech1 = technician(admin);
         String tech2 = technician(admin);
-        String first = booking(customerId, LocalTime.of(9, 0));
-        String overlapping = booking(customerId, LocalTime.of(10, 0));
+        String first = booking(customer, LocalTime.of(9, 0));
+        String overlapping = booking(customer, LocalTime.of(10, 0));
 
         // The board lists the pending order and the customer sees it as still waiting.
         var board = admin.get(BOARD + "?status=PENDING&date=" + DAY + "&areaId=" + AREA);
@@ -89,7 +90,7 @@ class DispatchFlowTests {
         // Opening the order shows who fits and the expected window.
         var detail = admin.get(BOARD + "/" + first);
         assertThat(detail.statusCode()).isEqualTo(200);
-        assertThat(detail.body()).contains(tech1, tech2, "2099-02-02T09:00", "2099-02-02T11:00");
+        assertThat(detail.body()).contains(tech1, tech2, DAY + "T09:00", DAY + "T11:00");
         assertThat(admin.get(BOARD + "/missing-order").statusCode()).isEqualTo(404);
 
         // Assignment takes effect once and blocks overlapping work for the same technician.
@@ -97,13 +98,15 @@ class DispatchFlowTests {
         assertThat(assigned.statusCode()).isEqualTo(200);
         assertThat(parse(assigned).get("booking").get("status").asString()).isEqualTo("ASSIGNED");
         assertThat(assignmentOwner(first)).isEqualTo(tech1);
+        assertThat(admin.get(BOARD + "?status=ASSIGNED&date=" + DAY).body()).contains(first);
+        assertThat(customer.get("/bookings/" + first).body()).contains("CONFIRMED", "ASSIGNED");
         assertThat(admin.change("POST", BOARD + "/" + first + "/assign", Map.of("technicianId", tech2))
                 .statusCode()).isEqualTo(409);
         var competing = admin.get(BOARD + "/" + overlapping).body();
         assertThat(competing).contains(tech2).doesNotContain(tech1);
         var blocked = admin.change("POST", BOARD + "/" + overlapping + "/assign", Map.of("technicianId", tech1));
         assertThat(blocked.statusCode()).isEqualTo(409);
-        assertThat(blocked.body()).contains("TECHNICIAN_UNAVAILABLE");
+        assertThat(blocked.body()).contains("SCHEDULE_CONFLICT");
 
         // Changing technician needs a reason, which lands in the order history.
         String reassign = BOARD + "/" + first + "/reassign";
@@ -214,6 +217,9 @@ class DispatchFlowTests {
         assertThat(worker.change("POST", "/account/jobs/" + id + "/complete", Map.of("note", "Đã xong")).statusCode())
                 .isEqualTo(204);
         assertThat(admin.get(BOARD + "/" + id).body()).contains("Đã xong", "COMPLETED");
+        assertThat(customer.get("/bookings/" + id).body()).contains("Đã xong", "COMPLETED", "STARTED");
+        assertThat(admin.change("POST", BOARD + "/" + id + "/payment", Map.of()).statusCode()).isEqualTo(200);
+        assertThat(customer.get("/account/orders").body()).contains("\"paymentStatus\":\"PAID\"");
 
         // Cancelling an assigned order releases the technician's time slot.
         var second = customer.change("POST", "/account/bookings", request);
@@ -251,15 +257,16 @@ class DispatchFlowTests {
         return parse(created).get("id").asString();
     }
 
-    private String booking(String customerId, LocalTime time) {
-        String id = "TEST-" + UUID.randomUUID();
-        jdbc.sql("""
-                INSERT INTO hc_bookings(id,customer_id,service_id,area_id,service_name,price_vnd,duration_minutes,
-                    address_text,area_name,starts_on,starts_time,status,created_ms)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,'PENDING',?)
-                """).params(id, customerId, SERVICE, AREA, "Vệ sinh nhà theo giờ", 250000, 120,
-                "12 Nguyễn Huệ", "Trung tâm TP.HCM", DAY, time, System.currentTimeMillis()).update();
-        return id;
+    private String booking(Browser customer, LocalTime time) throws Exception {
+        var address = customer.change("POST", "/account/addresses",
+                Map.of("areaId", AREA, "label", "Nhà " + time, "streetAddress", "12 Nguyễn Huệ " + time));
+        assertThat(address.statusCode()).isEqualTo(201);
+        int revision = parse(customer.get("/services/" + SERVICE)).get("revision").asInt();
+        var created = customer.change("POST", "/bookings", Map.of("serviceId", SERVICE,
+                "addressId", parse(address).get("id").asString(), "revision", revision,
+                "startsAt", DAY.atTime(time).toString()));
+        assertThat(created.statusCode()).isEqualTo(201);
+        return parse(created).get("booking").get("id").asString();
     }
 
     private static String json(Object value) {

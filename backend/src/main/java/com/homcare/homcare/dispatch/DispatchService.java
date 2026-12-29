@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service
+@Service("dispatchBoardService")
 class DispatchService {
     static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int MAX_PAGE_SIZE = 100;
@@ -63,7 +63,7 @@ class DispatchService {
         }
         if (status != null) {
             where.append(" AND b.status = :status");
-            params.put("status", status.name());
+            params.put("status", status.databaseValue());
         }
         long total = db.sql("SELECT COUNT(*) FROM hc_bookings b" + where).params(params)
                 .query(Long.class).single();
@@ -85,9 +85,23 @@ class DispatchService {
                 .param(id).query((rs, row) -> new Review(rs.getInt("rating"), rs.getString("comment"),
                         local(rs.getLong("created_ms")))).optional().orElse(null);
         var items = db.sql("""
-                SELECT at_ms, actor_name, action, detail FROM hc_booking_history
-                WHERE booking_id=? ORDER BY at_ms, id
-                """).param(id).query((rs, row) -> new HistoryItem(local(rs.getLong("at_ms")),
+                SELECT at_ms, actor_name, action, detail, id FROM hc_booking_history WHERE booking_id=?
+                UNION ALL
+                SELECT e.created_ms, a.full_name, e.action,
+                       CASE e.action
+                           WHEN 'CREATED' THEN N'Khách đặt lịch'
+                           WHEN 'ASSIGNED' THEN CONCAT(N'Phân công ', t.full_name)
+                           WHEN 'REASSIGNED' THEN CONCAT(N'Đổi sang ', t.full_name, N'. Lý do: ', e.reason)
+                           WHEN 'STARTED' THEN N'Bắt đầu thực hiện'
+                           WHEN 'COMPLETED' THEN N'Hoàn thành đơn'
+                           WHEN 'CANCELLED' THEN CONCAT(N'Hủy đơn. Lý do: ', e.reason)
+                           ELSE e.action
+                       END, e.id
+                FROM hc_booking_events e
+                JOIN hc_accounts a ON a.id = e.actor_id
+                LEFT JOIN hc_accounts t ON t.id = e.technician_id
+                WHERE e.booking_id=? ORDER BY at_ms, id
+                """).params(id, id).query((rs, row) -> new HistoryItem(local(rs.getLong("at_ms")),
                 rs.getString("actor_name"), rs.getString("action"), rs.getString("detail"))).list();
         return new Detail(booking, flow.suggest(id), payment, review, items);
     }

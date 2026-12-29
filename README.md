@@ -94,24 +94,21 @@ Hãy liệt kê cả `sqlserver` khi đặt biến này, vì khi đã chọn h�
 | CUSTOMER | `khach@demo.homecare.test` | Xem đơn của mình và gửi đánh giá |
 | TECHNICIAN | `tho1@demo.homecare.test`, `tho2@demo.homecare.test` | Xem công việc được giao tại `/tai-khoan` |
 
-Các đơn mẫu có mã `DEMO-0001` đến `DEMO-0006`: ba đơn chờ, một đơn đã phân công cho `tho1`, hai đơn đã hoàn thành (một đã thu tiền, một chưa). Hồ sơ `demo` tự tạo admin demo nên bước **Tạo Admin một lần** ở trên không còn cần thiết, và `AdminBootstrap` sẽ bỏ qua.
+Các đơn mẫu có mã `00000000-0000-4000-8000-0000000000b1` đến `00000000-0000-4000-8000-0000000000b6`: ba đơn chờ, một đơn đã phân công cho `tho1`, hai đơn đã hoàn thành (một đã thu tiền, một chưa). Hồ sơ `demo` tự tạo admin demo nên bước **Tạo Admin một lần** ở trên không còn cần thiết, và `AdminBootstrap` sẽ bỏ qua.
 
-### Luồng đặt lịch tối thiểu (thay TV2 để chương trình chạy được)
+### Luồng đặt lịch và điều phối
 
-Để chạy được từ đầu đến cuối, repo có thêm bản tối thiểu của luồng đặt lịch. TV2 có thể thay thế từng phần.
-
-- Sau khi khách xác nhận dịch vụ và địa chỉ, Angular chuyển tới `/chon-gio` (biến `HOMECARE_BOOKING_PATH`, mặc định `/chon-gio`). Khách chọn giờ, nhập ghi chú và gửi `POST /api/account/bookings`. Backend kiểm tra lại địa chỉ và dịch vụ, tính giờ kết thúc từ thời lượng, lưu tên dịch vụ, giá và địa chỉ tại thời điểm đặt. Giờ hẹn phải cách hiện tại ít nhất 1 giờ và kết thúc trong cùng ngày.
-- Khách hủy đơn chưa bắt đầu bằng `POST /api/account/orders/{id}/cancel`. Việc hủy giải phóng khung giờ của thợ.
-- Kỹ thuật viên xem việc tại `/viec-cua-toi` (`GET /api/account/jobs`), bấm bắt đầu và hoàn thành kèm ghi chú (`POST /api/account/jobs/{id}/start`, `/complete`). Chỉ thao tác được trên đơn được giao cho mình.
-- Vòng đời: `PENDING` (chờ xác nhận) → `ASSIGNED` (đã xác nhận, đã có thợ) → `IN_PROGRESS` → `COMPLETED`, cùng nhánh `CANCELLED`. Mỗi lần chuyển trạng thái ghi người thực hiện, thời gian và lý do vào lịch sử đơn. Migration `V21` thêm hai cột ghi chú.
-- Chống phân công trùng giờ dùng `TechnicianService.lockCalendar` trong giao dịch, nên với hai yêu cầu chồng lấn chỉ một yêu cầu thành công. Bộ kiểm thử hiện chỉ kiểm tra trùng giờ tuần tự, chưa có kiểm thử đồng thời.
+- Sau khi xác nhận dịch vụ và địa chỉ, khách chọn giờ tại `/lich-hen/moi` rồi gửi `POST /api/bookings`. Mặc định phải đặt trước ít nhất 2 giờ, tối đa 60 ngày. Xem [quy tắc đặt lịch](docs/thanh-vien-2-dat-lich.md).
+- Khách xem lịch sử tại **Lịch hẹn**, xem thanh toán và đánh giá tại **Đơn của tôi**. Đơn chờ có thể hủy ngay. Đơn đã xác nhận mặc định phải hủy trước giờ hẹn ít nhất 2 giờ.
+- Kỹ thuật viên mở **Công việc** tại `/cong-viec`. Chỉ người được giao được bắt đầu và ghi kết quả công việc của mình. Các đường dẫn cũ `/chon-gio` và `/viec-cua-toi` dùng chung màn hình với luồng mới.
+- Đơn chuyển từ `PENDING` sang `CONFIRMED`, `IN_PROGRESS` rồi `COMPLETED`. Chỉ đơn chờ hoặc đã xác nhận mới có thể chuyển sang `CANCELLED`. API điều phối và đơn của tôi hiển thị `CONFIRMED` dưới tên `ASSIGNED`.
 
 ### Chạy thử luồng nghiệm thu
 
 1. Đăng nhập `admin@demo.homecare.test`, mở **Điều phối**. Bộ lọc mặc định là trạng thái **Chờ xử lý**. Lọc thêm theo ngày hoặc khu vực nếu cần.
-2. **Mở đơn** `DEMO-0001`. Màn hình hiện khoảng giờ dự kiến, kỹ thuật viên phù hợp và kết quả phân công. Nhấn **Phân công** ở một kỹ thuật viên.
+2. **Mở đơn** `00000000-0000-4000-8000-0000000000b1`. Màn hình hiện khoảng giờ dự kiến, kỹ thuật viên phù hợp và kết quả phân công. Nhấn **Phân công** ở một kỹ thuật viên.
 3. Nhấn **Bắt đầu thực hiện**, sau đó **Hoàn thành đơn**. Với đơn đã hoàn thành, nhập số tiền và nhấn **Ghi nhận đã thu**. Trạng thái thanh toán chuyển từ `UNPAID` sang `PAID`.
-4. Để thử đổi người, mở `DEMO-0004`, chọn lý do, nhập ghi chú và chọn người khác. Lý do hiện trong **Lịch sử đơn**.
+4. Để thử đổi người, mở `00000000-0000-4000-8000-0000000000b4`, chọn lý do, nhập ghi chú và chọn người khác. Lý do hiện trong **Lịch sử đơn**.
 5. Mở **Tổng quan** để xem số đơn chờ, số đơn hoàn thành và tổng tiền đã thu theo khoảng ngày.
 6. Đăng nhập `khach@demo.homecare.test`, mở **Đơn của tôi**. Khách thấy kỹ thuật viên, trạng thái, thanh toán và gửi một đánh giá cho mỗi đơn đã hoàn thành.
 
@@ -201,7 +198,7 @@ Backend có `CatalogService.activeOffering(id)` và `AddressService.serviceableA
 
 ### Bàn giao chức năng thành viên 1
 
-- Angular giữ trang `/dat-lich/:id` và xác nhận bằng `POST /api/account/booking-selection` với `serviceId`, `addressId`, `revision`. Thành công trả `service` và `address`. Khi dịch vụ đổi giá, lỗi 409 trả trường `service` mới để khách xác nhận lại. TV2 gọi `BookingSelectionService.verify` trong giao dịch tạo đơn và lưu bản chụp. Khi TV2 bàn giao màn hình chọn giờ, đặt biến tùy chọn `HOMECARE_BOOKING_PATH` thành đường dẫn nội bộ của màn hình đó. Angular sẽ chuyển `serviceId`, `addressId` và `revision` đã xác minh tới màn hình mới.
+- Angular giữ trang `/dat-lich/:id` và xác nhận bằng `POST /api/account/booking-selection` với `serviceId`, `addressId`, `revision`. Thành công trả `service` và `address`. Khi dịch vụ đổi giá, lỗi 409 trả trường `service` mới để khách xác nhận lại. TV2 gọi `BookingSelectionService.verify` trong giao dịch tạo đơn và lưu bản chụp. Biến `HOMECARE_BOOKING_PATH` mặc định là `/lich-hen/moi`. Angular sẽ chuyển `serviceId`, `addressId` và `revision` đã xác minh tới màn hình mới.
 - Khách lấy danh sách khu vực để lưu địa chỉ qua `GET /api/account/addresses/areas`. Địa chỉ ở khu vực tạm ngừng vẫn lưu được. API bàn giao kiểm tra quyền sở hữu và trạng thái khu vực ngay khi xác nhận.
 - Trong **Quản trị → Kỹ thuật viên**, admin tạo tài khoản và hồ sơ trong một giao dịch, chọn dịch vụ, khu vực, ca hằng tuần và lịch nghỉ. Khi sửa hồ sơ, gửi `revision` để phát hiện cập nhật đồng thời. Ngừng nhận việc cho phép thợ tiếp tục xem công việc cũ. Khóa tài khoản thu hồi cả phiên đang mở. Trường `details` trong lỗi `ASSIGNMENT_CONFLICT` liệt kê đơn cần điều phối lại.
 - TV2 gọi `TechnicianService.lockCalendar(id)` trong giao dịch phân công, kiểm tra `availableByRoster`, kiểm tra các đơn có khoảng thời gian giao nhau, sau đó ghi dòng `hc_technician_assignment` cùng giao dịch tạo đơn. Khi đổi người, khóa hai mã thợ theo cùng thứ tự rồi chuyển dòng lịch. Khi hoàn tất hoặc hủy, bỏ dòng lịch đang giữ. Mỗi dòng dùng ngày và giờ địa phương Việt Nam, gồm điểm bắt đầu và loại điểm kết thúc. TV1 đọc lịch này ở màn hình quản trị và qua `GET /api/account/assignments` cho chính thợ đăng nhập.
@@ -212,16 +209,14 @@ Backend có `CatalogService.activeOffering(id)` và `AddressService.serviceableA
 
 Phần điều phối, thanh toán, đánh giá và dashboard nằm trong package `com.homcare.homcare.dispatch`. Hợp đồng API ở [frontend/public/homecare.openapi.json](frontend/public/homecare.openapi.json).
 
-**Dữ liệu (migration `V20`).** Bốn bảng: `hc_bookings`, `hc_booking_payment`, `hc_booking_review`, `hc_booking_history`.
+**Dữ liệu chung**. Migration `V5` tạo `hc_bookings` và `hc_booking_events`. Migration `V20` bổ sung chỉ mục điều phối, thanh toán, đánh giá và lịch sử giao dịch.
 
-- `hc_bookings` là bảng đơn tối thiểu mà màn hình điều phối đọc, gồm bản chụp tên dịch vụ, giá, thời lượng và địa chỉ. TV2 sở hữu luồng đặt lịch nên có thể mở rộng bảng này bằng `ALTER TABLE` ở migration của mình, nhưng hãy giữ nguyên các cột hiện có hoặc sửa `Bookings.java` cho khớp. Nếu TV2 đã có bảng đơn riêng, đổi `Bookings` và `V20` theo bảng đó.
-- Trạng thái đơn: `PENDING`, `ASSIGNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`.
 - Thanh toán có trạng thái riêng `UNPAID` hoặc `PAID` trong `hc_booking_payment`. Thiếu dòng nghĩa là `UNPAID`. Chỉ ghi nhận `PAID` khi đơn đã `COMPLETED`, chỉ một lần, số tiền mặc định bằng giá đơn.
 - Khóa chính `booking_id` của `hc_booking_review` bảo đảm mỗi đơn chỉ có một đánh giá. Chỉ chủ đơn mới đánh giá được và chỉ khi đơn đã hoàn thành. Đơn của người khác trả 404.
-- Mọi bước phân công, đổi người, đổi trạng thái, thu tiền và đánh giá ghi một dòng vào `hc_booking_history`. Lý do đổi người và lý do hủy nằm trong cột `detail`.
-- Nếu dev đã áp dụng `V20` rồi mới lấy `V5`–`V19` của nhóm khác, Flyway sẽ báo migration chưa áp dụng ở thứ tự cũ. Tạo lại database local, hoặc đặt tạm `spring.flyway.out-of-order=true` cho máy phát triển.
+- Màn hình điều phối ghép lịch sử xử lý từ `hc_booking_events` với các lần thanh toán và đánh giá từ `hc_booking_history`.
+- Nếu đã chạy riêng phiên bản thử nghiệm `V20/V21` trên nhánh dispatch trước khi tích hợp, hãy sao lưu và dùng database mới để thử. Database đó có cấu trúc đơn khác và cần chuyển dữ liệu riêng nếu muốn giữ đơn cũ. Database từ `main` đã có `V5` áp dụng trực tiếp `V20`.
 
-**Điểm nối với TV2: interface `BookingFlow`.** Màn hình điều phối gọi `BookingFlow` để gợi ý thợ, phân công, đổi người và chuyển trạng thái. Hiện `SqlBookingFlow` làm bản thay thế chạy độc lập, theo đúng quy tắc ở phần bàn giao của TV1: khóa `TechnicianService.lockCalendar`, kiểm tra `availableByRoster`, kiểm tra đơn giao nhau, rồi ghi `hc_technician_assignment` cùng giao dịch. Khi đổi người, khóa hai mã thợ theo thứ tự cố định. Khi hoàn thành hoặc hủy, bỏ dòng lịch. Bean này có `@Fallback`, nên TV2 chỉ cần đăng ký một bean `BookingFlow` của mình, không phải sửa gì ở frontend hay controller. Lỗi nghiệp vụ trả 409 kèm `code` như `TECHNICIAN_UNAVAILABLE`, `BOOKING_NOT_PENDING`, `BOOKING_NOT_ASSIGNED`, `INVALID_TRANSITION`.
+**Kết nối với luồng đặt lịch**. `DispatchBookingFlow` triển khai `BookingFlow` bằng các dịch vụ đặt lịch chung. Hai API phân công dùng cùng khóa lịch và trả lỗi `SCHEDULE_CONFLICT` khi trùng giờ.
 
 **Quy ước số liệu dashboard.** Khoảng ngày tính theo giờ Việt Nam, gồm cả hai đầu, tối đa 366 ngày, mặc định 7 ngày kết thúc hôm nay.
 

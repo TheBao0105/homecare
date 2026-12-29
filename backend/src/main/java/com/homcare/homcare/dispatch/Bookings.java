@@ -1,6 +1,7 @@
 package com.homcare.homcare.dispatch;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.RowMapper;
@@ -19,11 +20,11 @@ public class Bookings {
 
     static final String SELECT = """
             SELECT b.id, b.customer_id, c.full_name AS customer_name, c.phone AS customer_phone,
-                   b.service_id, b.service_name, b.area_id, b.area_name, b.address_text,
+                   b.service_id, b.service_name, b.area_id, b.area_name, b.street_address AS address_text,
                    b.starts_on, b.starts_time, b.duration_minutes, b.status, b.technician_id,
                    t.full_name AS technician_name, b.price_vnd,
                    COALESCE(p.status, 'UNPAID') AS payment_status, b.revision,
-                   b.customer_note, b.technician_note
+                   b.customer_note, b.result_note AS technician_note
             """;
     static final String FROM = """
             FROM hc_bookings b
@@ -38,7 +39,7 @@ public class Bookings {
         return new Booking(rs.getString("id"), rs.getString("customer_id"), rs.getString("customer_name"),
                 rs.getString("customer_phone"), rs.getString("service_id"), rs.getString("service_name"),
                 rs.getString("area_id"), rs.getString("area_name"), rs.getString("address_text"),
-                start, start.plusMinutes(minutes), minutes, BookingStatus.valueOf(rs.getString("status")),
+                start, start.plusMinutes(minutes), minutes, BookingStatus.fromDatabase(rs.getString("status")),
                 rs.getString("technician_id"), rs.getString("technician_name"), rs.getLong("price_vnd"),
                 rs.getString("payment_status"), rs.getInt("revision"), rs.getString("customer_note"),
                 rs.getString("technician_note"));
@@ -48,6 +49,13 @@ public class Bookings {
 
     Bookings(JdbcClient db) {
         this.db = db;
+    }
+
+    public List<Booking> jobs(String technicianId) {
+        return db.sql(Bookings.SELECT + Bookings.FROM + """
+                 WHERE b.technician_id = ? AND b.status IN ('CONFIRMED','IN_PROGRESS')
+                 ORDER BY b.starts_on, b.starts_time, b.id
+                """).param(technicianId).query(Bookings.MAPPER).list();
     }
 
     public Optional<Booking> find(String id) {
