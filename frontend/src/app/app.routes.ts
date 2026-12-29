@@ -28,5 +28,10 @@ export const routes: Routes = [
   { path: 'dang-ky', data: { register: true }, loadComponent: () => import('./features/auth/auth').then(m => m.AuthPage) },
   { path: 'tai-khoan', canActivate: [access()], loadComponent: () => import('./features/account/account').then(m => m.AccountPage) },
   { path: 'quan-tri', canActivate: [access('ADMIN')], loadComponent: () => import('./features/catalog-admin/admin').then(m => m.AdminPage) },
+  // TV2 — đặt lịch và công việc kỹ thuật viên
+  { path: 'lich-hen', canActivate: [access('CUSTOMER')], loadComponent: () => import('./features/booking/my-bookings').then(m => m.MyBookingsPage) },
+  { path: 'lich-hen/moi', canActivate: [access('CUSTOMER')], loadComponent: () => import('./features/booking/new-booking').then(m => m.NewBookingPage) },
+  { path: 'lich-hen/:id', canActivate: [access('CUSTOMER')], loadComponent: () => import('./features/booking/my-bookings').then(m => m.BookingDetailPage) },
+  { path: 'cong-viec', canActivate: [access('TECHNICIAN')], loadComponent: () => import('./features/booking/technician-jobs').then(m => m.TechnicianJobsPage) },
   { path: '**', redirectTo: 'dich-vu' },
 ];
