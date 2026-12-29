@@ -8,10 +8,13 @@
       <a routerLink="/dich-vu" routerLinkActive="current" ariaCurrentWhenActive="page">Dịch vụ</a>
       @if (session.user(); as user) {
         @if (user.role === 'ADMIN' && !user.mustChangePassword) {
+          <a routerLink="/dieu-phoi" routerLinkActive="current" ariaCurrentWhenActive="page">Điều phối</a>
+          <a routerLink="/tong-quan" routerLinkActive="current" ariaCurrentWhenActive="page">Tổng quan</a>
           <a routerLink="/quan-tri" routerLinkActive="current" ariaCurrentWhenActive="page">Quản trị</a>
         }
-        @if (user.role === 'CUSTOMER') {
+        @if (user.role === 'CUSTOMER' && !user.mustChangePassword) {
           <a routerLink="/lich-hen" routerLinkActive="current" ariaCurrentWhenActive="page">Lịch hẹn</a>
+          <a routerLink="/don-cua-toi" routerLinkActive="current" ariaCurrentWhenActive="page">Đơn của tôi</a>
         }
         @if (user.role === 'TECHNICIAN' && !user.mustChangePassword) {
           <a routerLink="/cong-viec" routerLinkActive="current" ariaCurrentWhenActive="page">Công việc</a>

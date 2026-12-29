@@ -1,0 +1,18 @@
+:host { display: block; }
+form { gap: .85rem; margin-bottom: 1rem; }
+.items li.selected { background: var(--soft); border-radius: .6rem; padding-inline: .6rem; }
+.items small + small { margin-left: .35rem; }
+.pagination { justify-content: space-between; align-items: center; }
+.facts { margin: 0 0 1.2rem; display: grid; gap: .55rem; }
+.facts div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .75rem; }
+.facts dt { color: var(--muted); font-size: .9rem; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.cancel { margin: 1.2rem 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .75rem; }
+.cancel summary { cursor: pointer; font-weight: 600; }
+.cancel label { margin-top: .75rem; }
+.history { margin: 0; padding-left: 1.2rem; color: var(--muted); font-size: .92rem; }
+.history li { margin-bottom: .4rem; }
+.history time { color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 490px) {
+  .facts div { grid-template-columns: 1fr; gap: 0; }
+}
