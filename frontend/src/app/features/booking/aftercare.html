@@ -1,0 +1,43 @@
+<section class="care-block">
+  <div class="section-heading">
+    <h3>Hỗ trợ sau dịch vụ</h3>
+    <button class="text-link care-link" type="button" (click)="load()" [disabled]="busy()">Làm mới</button>
+  </div>
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+  @if (warranty(); as coverage) {
+    <hc-coverage [data]="coverage" />
+    @if (coverage.originalId !== booking().id) {
+      <a class="text-link" [routerLink]="['/lich-hen', coverage.originalId]">Về đơn gốc để xem hồ sơ bảo hành →</a>
+    }
+  }
+  @for (item of tickets(); track item.ticket.id) {
+    <article class="care-block" [id]="'ticket-' + item.ticket.id" [class.focused]="item.ticket.id === query()?.get('ticket')">
+      <hc-ticket [detail]="item" />
+      @if (item.ticket.decision === 'APPROVED' && !item.ticket.reworkId && item.ticket.status === 'PROCESSING') {
+        <hc-visit-picker [booking]="booking()" purpose="REWORK" [complaintId]="item.ticket.id" (reload)="load()" />
+      }
+    </article>
+  }
+  @if (!editing()) {
+    <button type="button" class="button button-outline" (click)="begin()">Gửi khiếu nại</button>
+  } @else {
+    <form (ngSubmit)="send()">
+      <label>Vấn đề gặp phải
+        <select name="category" [(ngModel)]="category">
+          @for (key of keys; track key) { <option [value]="key">{{ categories[key] }}</option> }
+        </select>
+      </label>
+      <label>Nội dung khiếu nại
+        <textarea rows="4" required maxlength="1500" name="description" [(ngModel)]="description"
+          placeholder="Mô tả vấn đề và điều bạn muốn HomeCare hỗ trợ"></textarea>
+      </label>
+      <hc-photo-picker #images label="Ảnh minh chứng (không bắt buộc)" [disabled]="busy()" />
+      <small>HomeCare tiếp nhận khiếu nại cả khi đã hết hạn bảo hành.</small>
+      <div class="actions">
+        <button class="button button-primary" type="submit" [disabled]="busy() || !description.trim() || !images.ready()">Gửi phiếu</button>
+        <button type="button" class="button button-outline" [disabled]="busy() || images.busy()" (click)="editing.set(false)">Hủy</button>
+      </div>
+    </form>
+  }
+</section>

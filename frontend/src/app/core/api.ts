@@ -13,9 +13,10 @@ export interface AreaInput { name: string; active: boolean; }
 export interface Area extends AreaInput { id: string; }
 export interface ServiceInput {
   categoryCode: string; name: string; description: string; priceVnd: number; durationMinutes: number; active: boolean; unit?: string; revision?: number;
+  requiresQuote?: boolean; repairMinutes?: number; requiresPhotos?: boolean; autoAssign?: boolean;
+  warrantyDays?: number; warrantyScope?: string;
 }
 export interface Offering extends ServiceInput { id: string; unit: string; revision: number; }
-export interface BookingHandoff { service: Offering; address: Address; bookingPath: string; }
 export interface AddressInput { areaId: string; label: string; streetAddress: string; }
 export interface Address extends AddressInput { id: string; areaName: string; serviceable: boolean; }
 
@@ -40,7 +41,7 @@ export class HomeCareApi {
     return firstValueFrom(this.http.get<Offering[]>('/api/services', { params }));
   }
 
-  async mutate<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) {
+  async mutate<T>(method: 'POST' | 'PUT' | 'DELETE' | 'PATCH', path: string, body?: unknown) {
     await this.get<void>('/auth/csrf');
     return firstValueFrom(this.http.request<T>(method, '/api' + path, { body }));
   }

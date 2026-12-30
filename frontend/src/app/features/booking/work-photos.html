@@ -1,0 +1,16 @@
+@if (photos().length || uploadType() || error() || order().requiresPhotos) {
+  <section class="care-block">
+    <h3>Hình ảnh dịch vụ</h3>
+    @if (error()) { <p role="alert" class="notice error">{{ error() }}</p> }
+    @if (photos().length) { <hc-photo-list [photos]="photos()" /> }
+    @if (order().requiresPhotos && order().status !== 'COMPLETED' && order().status !== 'CANCELLED') {
+      <small>Thợ phải nộp ảnh hiện trạng trước khi bắt đầu và ảnh kết quả trước khi hoàn tất.</small>
+    }
+    @if (uploadType(); as type) {
+      @if (remaining() > 0) {
+        <hc-photo-picker [label]="type === 'BEFORE' ? 'Nộp ảnh hiện trạng' : 'Nộp ảnh kết quả'"
+          [limit]="remaining()" [target]="url() + '?kind=' + type" (submitted)="add($event)" />
+      }
+    }
+  </section>
+}

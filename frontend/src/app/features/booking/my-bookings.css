@@ -1,0 +1,3 @@
+.tabs { margin-bottom: 1rem; }
+.items li:last-child { border-bottom: 0; }
+.items { margin-bottom: 0; }

@@ -1,5 +1,6 @@
 package com.homcare.homcare.booking;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import com.homcare.homcare.account.AccountService;
@@ -20,14 +21,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Khách hàng: /api/bookings. Quyền CUSTOMER được khai báo trong BookingSecurityConfig. */
 @RestController
 @RequestMapping("/api/bookings")
 class CustomerBookingController {
     private final CustomerBookingService bookings;
     private final BookingPolicy policy;
 
-    CustomerBookingController(CustomerBookingService bookings, BookingPolicy policy) {
+    private final AvailabilityService availability;
+
+    CustomerBookingController(CustomerBookingService bookings, BookingPolicy policy, AvailabilityService availability) {
+        this.availability = availability;
         this.bookings = bookings;
         this.policy = policy;
     }
@@ -36,6 +39,26 @@ class CustomerBookingController {
     @GetMapping("/rules")
     BookingPolicy.Rules rules() {
         return policy.rules();
+    }
+
+    @GetMapping("/availability")
+    AvailabilityService.Day available(@AuthenticationPrincipal AccountService.Login login,
+                                      @RequestParam UUID serviceId, @RequestParam UUID addressId,
+                                      @RequestParam LocalDate date) {
+        return availability.available(login.accountId(), serviceId, addressId, date);
+    }
+
+    @GetMapping("/{id}/availability")
+    AvailabilityService.Day available(@AuthenticationPrincipal AccountService.Login login, @PathVariable UUID id,
+                                      @RequestParam LocalDate date,
+                                      @RequestParam(defaultValue = "RESCHEDULE") AvailabilityService.Purpose purpose) {
+        return availability.available(login.accountId(), id.toString(), purpose, date);
+    }
+
+    @PostMapping("/{id}/reschedule")
+    Detail reschedule(@AuthenticationPrincipal AccountService.Login login, @PathVariable UUID id,
+                      @Valid @RequestBody CustomerBookingService.RescheduleRequest request) {
+        return bookings.reschedule(Actor.of(login), id.toString(), request);
     }
 
     @PostMapping
@@ -56,6 +79,12 @@ class CustomerBookingController {
     @GetMapping("/{id}")
     Detail detail(@AuthenticationPrincipal AccountService.Login login, @PathVariable UUID id) {
         return bookings.detail(Actor.of(login), id.toString());
+    }
+
+    @PostMapping("/{id}/cash-request")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void requestCash(@AuthenticationPrincipal AccountService.Login login, @PathVariable UUID id) {
+        bookings.requestCash(login.accountId(), id.toString());
     }
 
     @PostMapping("/{id}/cancel")

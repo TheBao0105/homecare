@@ -1,0 +1,3 @@
+:host { display: block; grid-column: 1 / -1; }
+.admin-layout { margin: 0; }
+.schedule-entry { display: grid; min-width: 0; gap: .65rem; padding-bottom: .85rem; border-bottom: 1px solid var(--line); }

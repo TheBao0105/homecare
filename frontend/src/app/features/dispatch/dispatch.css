@@ -7,6 +7,10 @@ form { gap: .85rem; margin-bottom: 1rem; }
 .facts div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .75rem; }
 .facts dt { color: var(--muted); font-size: .9rem; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+.collection { margin-bottom: 1.25rem; }
+.collection:has(button) { background: var(--paper); border-radius: .85rem; padding: 1rem; }
+.collection form, .collection form p, .collection form h3 { margin: 0; }
+.collection .muted { font-size: .88rem; }
 .cancel { margin: 1.2rem 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .75rem; }
 .cancel summary { cursor: pointer; font-weight: 600; }
 .cancel label { margin-top: .75rem; }

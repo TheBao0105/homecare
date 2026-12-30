@@ -1,0 +1,5 @@
+.proof-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(8rem,1fr)); gap:.7rem; }
+figure { margin:0; min-width:0; }
+img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border:1px solid var(--line); border-radius:.65rem; }
+figcaption { font-size:.76rem; line-height:1.5; color:var(--muted); margin-top:.4rem; }
+strong { color:var(--ink); }

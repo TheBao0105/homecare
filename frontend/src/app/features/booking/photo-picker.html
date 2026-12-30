@@ -1,0 +1,24 @@
+<div class="picker">
+  <label>{{ label() }}
+    <small>Tối đa {{ limit() }} ảnh JPEG hoặc PNG, mỗi ảnh không quá 5 MB.</small>
+    <input type="file" accept="image/jpeg,image/png" multiple [disabled]="disabled() || busy() || entries().length >= limit()"
+           (change)="select($event)">
+  </label>
+  @if (error()) { <p role="alert" class="notice error">{{ error() }}</p> }
+  @for (item of entries(); track item.key) {
+    <div class="entry">
+      @if (item.photo) {
+        <img [src]="'/api/account/attachments/' + item.photo.id" alt="Xem trước ảnh đã tải">
+      }
+      <div>
+        <strong>{{ item.file.name }}</strong>
+        @if (item.error) { <span role="alert">{{ item.error }}</span> }
+        @else if (!item.photo) { <small>Đang tải…</small> }
+      </div>
+      @if (item.error) {
+        <button class="button button-outline" type="button" [disabled]="busy() || disabled()" (click)="send(item)">Thử lại</button>
+      }
+      <button type="button" class="text-link" [disabled]="busy() || disabled()" (click)="remove(item)">Bỏ ảnh</button>
+    </div>
+  }
+</div>

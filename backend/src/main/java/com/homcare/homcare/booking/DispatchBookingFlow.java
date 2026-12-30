@@ -56,11 +56,8 @@ class DispatchBookingFlow implements BookingFlow {
             }
             case IN_PROGRESS, COMPLETED -> {
                 var booking = store.lock(id, b -> true);
-                boolean done = next == com.homcare.homcare.dispatch.BookingStatus.COMPLETED;
-                store.transition(booking, done ? BookingStatus.COMPLETED : BookingStatus.IN_PROGRESS,
-                        done ? "COMPLETED" : "STARTED", admin(actor),
+                store.transition(booking, BookingStatus.valueOf(next.name()), admin(actor),
                         booking.technician() == null ? null : booking.technician().id(), null);
-                if (done) store.releaseCalendar(id);
             }
             default -> throw BookingStore.conflict("INVALID_TRANSITION", "Không thể chuyển trạng thái đơn.");
         }

@@ -17,7 +17,7 @@ public class AddressService {
     private static final String SELECT = """
             SELECT a.id, a.area_id, z.name AS area_name, a.label, a.street_address, z.active
             FROM hc_customer_addresses a JOIN hc_service_areas z ON a.area_id = z.id
-            WHERE a.customer_id = :customer AND a.archived = 0
+            WHERE a.customer_id = CAST(:customer AS VARCHAR(36)) AND a.archived = 0
             """;
     private static final RowMapper<Address> ADDRESS = (rs, row) -> new Address(
             rs.getString("id"), rs.getString("area_id"), rs.getString("area_name"), rs.getString("label"),
@@ -63,7 +63,9 @@ public class AddressService {
     }
 
     Address get(String customer, UUID id) {
-        return jdbc.sql(SELECT + " AND a.id = :id").param("customer", customer).param("id", id.toString())
+        // Match the VARCHAR keys so SQL Server can seek the address without reading other customers' locked rows.
+        return jdbc.sql(SELECT + " AND a.id = CAST(:id AS VARCHAR(36))")
+                .param("customer", customer).param("id", id.toString())
                 .query(ADDRESS).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy địa chỉ."));
     }

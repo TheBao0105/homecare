@@ -1,0 +1,11 @@
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+@media (max-width: 840px) {
+  .account-layout { grid-template-columns: 1fr; }
+  .prioritize-address .profile { order: 1; }
+}

@@ -1,0 +1,6 @@
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1.2rem; margin: 0 0 1.5rem; }
+dt { font-weight: 600; color: var(--muted); }
+dd { margin: 0; }
+.cancel { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+summary { cursor: pointer; font-weight: 600; color: #972d24; margin-bottom: 1rem; }
+@media (max-width: 490px) { .facts { grid-template-columns: 1fr; } dd { margin-bottom: .4rem; } }

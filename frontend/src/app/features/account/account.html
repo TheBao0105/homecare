@@ -1,0 +1,66 @@
+@if (session.user()?.mustChangePassword) {
+  <section class="auth-panel panel">
+    <h1>Đặt mật khẩu cá nhân</h1>
+    <p class="muted">{{ session.user()?.email }}</p>
+    <p>Đây là lần đăng nhập đầu tiên. Hãy thay mật khẩu được cấp để sử dụng tài khoản.</p>
+    <hc-change-password />
+  </section>
+} @else {
+<h1>Tài khoản của tôi</h1>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+@if (returnService) { <a class="text-link" [routerLink]="['/dat-lich', returnService]">Quay lại dịch vụ đang chọn →</a> }
+<div class="account-layout" [class.prioritize-address]="returnService">
+  <section class="panel editor profile">
+    <h2>Hồ sơ</h2>
+    @if (session.user(); as user) {
+      <p class="muted">{{ roleNames[user.role] }} · {{ user.email }}</p>
+    }
+    <form #profileForm="ngForm" (ngSubmit)="saveProfile(profileForm)">
+      <label>Họ tên<input name="profileName" maxlength="120" autocomplete="name" [(ngModel)]="profile.fullName" required></label>
+      <label>Số điện thoại<input name="profilePhone" type="tel" maxlength="20" autocomplete="tel" [(ngModel)]="profile.phone"></label>
+      <button type="submit" class="button button-primary" [disabled]="profileForm.invalid || busy()">Lưu hồ sơ</button>
+    </form>
+    <hc-change-password />
+  </section>
+  @if (session.user()?.role === 'TECHNICIAN') {
+    <section class="panel editor"><h2>Công việc được giao</h2>
+      @if (loading()) { <p role="status">Đang tải lịch…</p> }
+      @else {
+        <ul class="items">@for (a of assignments(); track a.bookingId) {
+          <li><div><strong>Đơn {{a.bookingId}}</strong><p>{{a.startsAt.replace('T',' ')}} – {{a.endsAt.replace('T',' ')}}</p></div></li>
+        } @empty { <li>Chưa có công việc đang hoặc sắp thực hiện.</li> }</ul>
+      }
+    </section>
+  }
+  @if (session.user()?.role === 'CUSTOMER') {
+    <section class="panel editor">
+      <h2>Địa chỉ của tôi</h2>
+      @if (loading()) { <p class="notice" role="status">Đang tải địa chỉ…</p> }
+      <ul class="items">
+        @for (address of addresses(); track address.id) {
+          <li>
+            <div>
+              <strong>{{ address.label }}</strong>
+              <p>{{ address.streetAddress }} · {{ address.areaName }}</p>
+              @if (!address.serviceable) { <small>Khu vực hiện tạm ngừng phục vụ.</small> }
+            </div>
+            <div class="actions">
+              <button type="button" class="button button-outline" [disabled]="busy()" (click)="editing.set(address); addressForm.focus()">Sửa</button>
+              @if (confirmArchive() === address.id) {
+                <button type="button" class="button button-danger" [disabled]="busy()" (click)="archive(address.id)">Xác nhận xóa</button>
+                <button type="button" class="button button-outline" [disabled]="busy()" (click)="confirmArchive.set(null)">Hủy</button>
+              } @else {
+                <button type="button" class="button button-outline" [disabled]="busy()" (click)="confirmArchive.set(address.id)">Xóa</button>
+              }
+            </div>
+          </li>
+        } @empty { @if (!loading()) { <li>Chưa có địa chỉ đã lưu.</li> } }
+      </ul>
+      <h3>{{ editing() ? 'Sửa địa chỉ' : 'Thêm địa chỉ' }}</h3>
+      <hc-address-form #addressForm [existing]="editing()" [(busy)]="busy"
+        (saved)="addressSaved($event)" (cancelled)="editing.set(null)" />
+    </section>
+  }
+</div>
+}

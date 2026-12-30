@@ -1,0 +1,70 @@
+.heading { margin-bottom: 1.1rem; }
+.heading h1 { margin: .45rem 0 0; }
+.checkout { display: grid; grid-template-columns: 1fr 1.85fr; gap: 1.25rem; align-items: start; }
+.summary { color: white; background: var(--navy); border: 0; }
+.summary a { margin-top: 1rem; color: white; }
+.cash button { margin-top: 1.25rem; }
+.summary p, .cash p, .waiting p, .hint, .reminder, .result p { margin: 0; font-size: .9rem; color: var(--muted); }
+.summary p { display: flex; gap: .6rem; align-items: baseline; margin-top: .55rem; color: #e2eef9; }
+.summary .icon { align-self: flex-start; margin-top: .25rem; }
+.total { margin-top: 1.3rem; border-top: 1px solid #ffffff38; padding-top: 1rem; font-size: .93rem; }
+.total strong, .result > strong { display: block; font-size: clamp(1.55rem, 3vw, 2.1rem); color: #ffe6a2; }
+.methods { display: flex; padding: .28rem; border-radius: .85rem; background: var(--paper); margin-bottom: 1rem; }
+.methods button, dl button { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px;
+  border-radius: .65rem; background: transparent; border: 0; color: var(--muted); font-size: .93rem; font-weight: 600; }
+.methods button { flex: 1 1 auto; }
+.methods [aria-pressed=true] { background: white; color: var(--brand); box-shadow: 0 1px 5px #092b5026; }
+.methods button:hover, dl button:hover { background: var(--soft); }
+.methods .icon, dl .icon { font-size: 1.2rem; }
+.payment .test-mode, .result .test-mode { margin: 0 0 1rem; background: #fff3d2; color: #754000; }
+.test-mode strong { display: block; }
+.transfer.simulation { grid-template-columns: 1fr; }
+.transfer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 1rem; margin: .75rem 0 1rem; }
+img { width: min(100%, 15rem); height: auto; object-fit: contain; justify-self: center; padding: .4rem;
+  border: 1px solid var(--line); border-radius: .85rem; }
+dl, dd { margin: 0; }
+dl div { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: .35rem 0; }
+dl div + div { border-top: 1px solid var(--line); }
+dl button { color: var(--brand); width: 44px; }
+dt, .reminder { font-size: .83rem; color: var(--muted); }
+dd { grid-column: 1; font-weight: 600; user-select: all; }
+.copy-action { grid-area: 1 / 2 / 3; user-select: auto; }
+.copied dt, .copied button { color: #12563e; }
+.copied button { background: #e1f5ed; }
+.copy-error { grid-column: 1 / -1; color: #972d24; font-size: .83rem; font-weight: 400; user-select: auto; }
+.cash, .result { text-align: center; }
+.cash { padding: 1rem 0 1.6rem; }
+.cash > .icon, .result > .icon { font-size: 2.4rem; height: 4rem; width: 4rem; padding: 1rem;
+  background: var(--soft); color: var(--brand); border-radius: 50%; margin-bottom: .6rem; }
+.cash p { max-width: 25rem; margin: auto; }
+.waiting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+  background: var(--paper); padding: 1rem; border-radius: .85rem; }
+.waiting strong { display: flex; gap: .4rem; align-items: center; font-size: .93rem; }
+.reminder { margin-top: .75rem; }
+.result { max-width: 34rem; margin: 1rem auto; }
+.result > .icon { background: #e1f5ed; color: #12563e; }
+.result h1 { margin: 0 0 .3rem; font-size: 1.5rem; }
+.result > strong { color: var(--navy); }
+.result h2 { border-top: 1px solid var(--line); padding-top: 1.2rem; margin: 1.25rem 0 .25rem; font-size: 1rem; }
+.result a { margin-top: 1.4rem; }
+@media (max-width: 840px) {
+  .checkout { grid-template-columns: 1fr; gap: .9rem; }
+  .summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem; }
+  .summary h2, .summary p, .total { margin: 0; }
+  .total { border: 0; padding: 0; }
+}
+@media (max-width: 560px) {
+  .heading:has(h1) { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem; margin-bottom: .8rem; }
+  .heading h1 { font-size: 1.45rem; margin: 0; }
+  .transfer { grid-template-columns: 1fr; }
+  dl { grid-row: 1; }
+  img { width: min(100%, 13rem); }
+  .methods { margin-bottom: .65rem; }
+  .methods button { padding: .3rem; font-size: .84rem; }
+  .methods .icon { display: none; }
+  .waiting .button { width: 100%; }
+  .summary, .payment { padding: .9rem; }
+  .summary p, .hint { font-size: .82rem; }
+  .total { width: 100%; display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; }
+  .total strong { font-size: 1.35rem; }
+}

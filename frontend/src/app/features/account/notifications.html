@@ -1,0 +1,35 @@
+<button class="bell" type="button" [attr.aria-expanded]="open()" aria-controls="notification-list"
+        [attr.aria-label]="'Thông báo, ' + inbox().unread + ' chưa đọc'" (click)="toggle()">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M18 9a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a3 3 0 0 0 4 0" />
+  </svg>
+  @if (inbox().unread) { <span>{{ inbox().unread > 99 ? '99+' : inbox().unread }}</span> }
+</button>
+@if (open()) {
+  <button class="dismiss" type="button" aria-label="Đóng thông báo" (click)="open.set(false)" tabindex="-1"></button>
+  <section id="notification-list" aria-label="Thông báo" class="panel">
+    <header>
+      <strong>Thông báo</strong>
+      <button type="button" class="link" (click)="load()">Làm mới</button>
+      <button type="button" class="link" (click)="open.set(false)">Đóng</button>
+    </header>
+    @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+    @for (item of inbox().items; track item.id) {
+      <button class="item" [class.unread]="!item.read" type="button" [disabled]="busy()" (click)="visit(item)">
+        <span>{{ item.message }}</span>
+        <small>{{ stamp(item.createdMs) }} · {{ item.read ? 'Đã đọc' : 'Chưa đọc' }}</small>
+      </button>
+    } @empty {
+      <p class="muted">{{ loading() ? 'Đang tải…' : 'Chưa có thông báo.' }}</p>
+    }
+    @if (inbox().total > 10) {
+      <footer>
+        <button type="button" class="link" [disabled]="!page() || loading()" (click)="load(page() - 1)">Trang trước</button>
+        <small>Trang {{ page() + 1 }}</small>
+        <button type="button" class="link" [disabled]="(page() + 1) * 10 >= inbox().total || loading()"
+                (click)="load(page() + 1)">Trang sau</button>
+      </footer>
+    }
+  </section>
+}

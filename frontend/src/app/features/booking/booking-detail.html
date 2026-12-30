@@ -1,0 +1,69 @@
+<a class="text-link" routerLink="/lich-hen">← Lịch hẹn của tôi</a>
+<section class="panel detail">
+  @if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (detail(); as d) {
+    @if (created() && d.booking.status === 'CONFIRMED' &&
+         (d.booking.paymentStatus === 'PAID' || d.booking.paymentStatus === 'FREE' || !d.booking.priceVnd)) {
+      <p class="notice success" role="status">Đặt lịch thành công.</p>
+    }
+    <div class="section-heading">
+      <h1>{{ d.booking.serviceName }}</h1>
+      <hc-booking-status [status]="d.booking.status" />
+    </div>
+    <dl class="facts">
+      <dt>Thời gian</dt><dd>{{ slot(d.booking) }}</dd>
+      <dt>Địa chỉ</dt><dd>{{ d.booking.addressLabel }} · {{ d.booking.streetAddress }} · {{ d.booking.areaName }}</dd>
+      <dt>Giá đã chốt</dt>
+      <dd>{{ d.booking.priceVnd | currency:'VND':'symbol':'1.0-0' }} / {{ d.booking.unit }} · {{ d.booking.durationMinutes }} phút</dd>
+      <dt>Kỹ thuật viên</dt>
+      <dd>{{ d.booking.technician ? d.booking.technician.fullName + (d.booking.technician.phone ? ' · ' + d.booking.technician.phone : '') : 'Đang chờ phân công' }}</dd>
+      @if (d.booking.customerNote) { <dt>Ghi chú</dt><dd>{{ d.booking.customerNote }}</dd> }
+      @if (d.booking.resultNote) { <dt>Kết quả</dt><dd>{{ d.booking.resultNote }}</dd> }
+    </dl>
+    @if (d.booking.status !== 'CANCELLED') {
+      @if (d.booking.workKind === 'REWORK' || d.booking.paymentStatus === 'FREE' || !d.booking.priceVnd) {
+        <p class="notice success">{{ d.booking.workKind === 'REWORK' ? 'Bảo hành miễn phí.' : 'Đơn này không phát sinh chi phí.' }}</p>
+      } @else if (d.booking.paymentStatus === 'PAID') {
+        <div class="summary-line notice success">
+          <strong>Đã thanh toán · {{ (d.booking.paidAmountVnd ?? d.booking.priceVnd) | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <a class="text-link" [routerLink]="['/don-cua-toi', d.booking.id, 'thanh-toan']">Xem biên nhận →</a>
+        </div>
+      } @else {
+        <div class="summary-line notice">
+          <strong>{{ d.booking.cashRequested ? 'Chờ xác nhận tiền mặt' : 'Chưa thanh toán' }} · {{ d.booking.priceVnd | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <a class="button button-gold" [routerLink]="['/don-cua-toi', d.booking.id, 'thanh-toan']">{{ d.booking.cashRequested ? 'Xem yêu cầu' : 'Thanh toán' }} →</a>
+        </div>
+      }
+    }
+    @if (d.customerMayReschedule) {
+      <hc-visit-picker [booking]="d.booking" purpose="RESCHEDULE" (changed)="moved($event)" (reload)="refresh(d.booking.id)" />
+    }
+    @if (d.booking.workKind === 'SURVEY' || d.booking.workKind === 'REPAIR') {
+      <hc-quotes role="CUSTOMER" [order]="d.booking" [customerBooking]="d.booking" />
+    }
+    <hc-work-photos role="CUSTOMER" [order]="d.booking" />
+    @if (d.booking.status === 'COMPLETED') { <hc-aftercare [booking]="d.booking" /> }
+    <h2>Lịch sử xử lý</h2>
+    <hc-booking-history [events]="d.history" />
+    @if (d.customerMayCancel) {
+      <details class="cancel">
+        <summary>Hủy lịch hẹn</summary>
+        <form (ngSubmit)="cancel(d.booking.id)">
+          <label>Lý do hủy <small>Không bắt buộc</small>
+            <textarea name="reason" rows="2" maxlength="500" [(ngModel)]="reason"></textarea>
+          </label>
+          <button class="button button-danger" type="submit" [disabled]="busy()">
+            {{ busy() ? 'Đang hủy…' : 'Xác nhận hủy' }}
+          </button>
+        </form>
+      </details>
+    } @else if (d.booking.paymentStatus === 'PAID' && (d.booking.status === 'PENDING' || d.booking.status === 'CONFIRMED')) {
+      <p class="notice">Bạn đã trả trước. Vui lòng liên hệ HomeCare nếu cần hủy lịch và xử lý khoản đã thanh toán.</p>
+    } @else if (d.booking.status === 'CONFIRMED') {
+      <p class="notice">Lịch hẹn đã sát giờ nên không thể tự hủy. Vui lòng liên hệ HomeCare nếu cần thay đổi.</p>
+    }
+  } @else if (!error()) {
+    <p role="status">Đang tải lịch hẹn…</p>
+  }
+</section>

@@ -1,0 +1,14 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-top: 1rem;
+  margin: 1.1rem 0 .9rem;
+  border-top: 1px solid var(--line);
+  font-size: .85rem;
+  color: var(--muted);
+}
+.price strong { color: var(--navy); font-size: 1.16rem; letter-spacing: -.025em; }
+.duration { display: inline-flex; align-items: center; gap: .35rem; }

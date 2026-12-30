@@ -1,0 +1,5 @@
+.coverage { display:grid; gap:.4rem; border:1px solid var(--line); background:var(--paper);
+  margin:.9rem 0; padding:1rem; font-size:.9rem; border-radius:.85rem; }
+.valid { background:#eef9f4; border-color:#bedfd1; }
+.valid span { color:#12563e; }
+small { display:block; }

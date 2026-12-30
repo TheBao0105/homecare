@@ -15,16 +15,19 @@ public class Bookings {
                           String serviceId, String serviceName, String areaId, String areaName,
                           String addressText, LocalDateTime startsAt, LocalDateTime endsAt,
                           int durationMinutes, BookingStatus status, String technicianId,
-                          String technicianName, long priceVnd, String paymentStatus, int revision, String customerNote,
-                          String technicianNote) {}
+                          String technicianName, long priceVnd, String paymentStatus, boolean cashRequested, int revision, String customerNote,
+                          String technicianNote, String workKind, boolean requiresPhotos, int photoCount) {}
 
     static final String SELECT = """
             SELECT b.id, b.customer_id, c.full_name AS customer_name, c.phone AS customer_phone,
                    b.service_id, b.service_name, b.area_id, b.area_name, b.street_address AS address_text,
                    b.starts_on, b.starts_time, b.duration_minutes, b.status, b.technician_id,
                    t.full_name AS technician_name, b.price_vnd,
-                   COALESCE(p.status, 'UNPAID') AS payment_status, b.revision,
-                   b.customer_note, b.result_note AS technician_note
+                   CASE WHEN b.work_kind='REWORK' THEN 'FREE' ELSE COALESCE(p.status,'UNPAID') END AS payment_status,
+                   CASE WHEN b.cash_requested_ms IS NOT NULL AND b.status <> 'CANCELLED'
+                        AND COALESCE(p.status,'UNPAID')='UNPAID' THEN 1 ELSE 0 END AS cash_requested, b.revision,
+                   b.customer_note, b.result_note AS technician_note, b.work_kind, b.requires_photos,
+                   (SELECT COUNT(*) FROM hc_booking_attachments f WHERE f.booking_id=b.id AND f.complaint_id IS NULL) AS photo_count
             """;
     static final String FROM = """
             FROM hc_bookings b
@@ -41,8 +44,9 @@ public class Bookings {
                 rs.getString("area_id"), rs.getString("area_name"), rs.getString("address_text"),
                 start, start.plusMinutes(minutes), minutes, BookingStatus.fromDatabase(rs.getString("status")),
                 rs.getString("technician_id"), rs.getString("technician_name"), rs.getLong("price_vnd"),
-                rs.getString("payment_status"), rs.getInt("revision"), rs.getString("customer_note"),
-                rs.getString("technician_note"));
+                rs.getString("payment_status"), rs.getBoolean("cash_requested"), rs.getInt("revision"), rs.getString("customer_note"),
+                rs.getString("technician_note"), rs.getString("work_kind"), rs.getBoolean("requires_photos"),
+                rs.getInt("photo_count"));
     };
 
     private final JdbcClient db;
@@ -60,6 +64,13 @@ public class Bookings {
 
     public Optional<Booking> find(String id) {
         return db.sql(SELECT + FROM + " WHERE b.id = ?").param(id).query(MAPPER).optional();
+    }
+
+    /** Serialize payment with cancellation and assignment without invalidating a reschedule form. */
+    Booking lockForPayment(String id) {
+        if (id.length() > 36 || db.sql("UPDATE hc_bookings SET revision=revision WHERE id=CAST(? AS VARCHAR(36))")
+                .param(id).update() != 1) throw Problems.notFound("Không tìm thấy đơn.");
+        return require(id);
     }
 
     public Booking require(String id) {

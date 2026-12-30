@@ -42,13 +42,17 @@ public class TechnicianService {
             @JsonProperty(required = true) @Max(1440) int endMin) {}
 
     public record Rules(
-            @NotNull @Size(max = 500) Set<@NotBlank String> skills,
+            @NotNull @Size(min = 1, max = 1, message = "Mỗi thợ phải phụ trách đúng một dịch vụ.")
+            Set<@NotBlank String> skills,
             @NotNull @Size(max = 500) Set<@NotBlank String> areas,
             @NotNull @Size(max = 100) List<@Valid @NotNull Shift> shifts,
             @NotNull @Size(max = 500) List<@Valid @NotNull Leave> leaves) {
-        boolean covers(String serviceId, String areaId, LocalDateTime start, LocalDateTime end) {
-            if (!skills.contains(serviceId) || !areas.contains(areaId) || !end.isAfter(start))
-                return false;
+        public boolean covers(String serviceId, String areaId, LocalDateTime start, LocalDateTime end) {
+            return skills.contains(serviceId) && coversShift(areaId, start, end);
+        }
+
+        public boolean coversShift(String areaId, LocalDateTime start, LocalDateTime end) {
+            if (!areas.contains(areaId) || !end.isAfter(start)) return false;
             var date = start.toLocalDate();
             boolean midnight = end.equals(date.plusDays(1).atStartOfDay());
             if (!midnight && !date.equals(end.toLocalDate())) return false;
@@ -84,7 +88,7 @@ public class TechnicianService {
             @Size(min = 10, max = 72) String password,
             Boolean enabled,
             Boolean accepting,
-            @Valid Rules rules,
+            @NotNull @Valid Rules rules,
             Integer revision) {}
 
     public record Summary(
@@ -95,6 +99,8 @@ public class TechnicianService {
             String role,
             boolean enabled,
             boolean accepting,
+            String serviceId,
+            String serviceName,
             int revision) {}
 
     public record Assignment(
@@ -108,8 +114,11 @@ public class TechnicianService {
 
     private static final String BASE =
             """
-            SELECT t.id,u.full_name AS full_name,u.email,u.phone,u.account_role AS role,u.enabled,t.accepting,t.revision
+            SELECT t.id,u.full_name AS full_name,u.email,u.phone,u.account_role AS role,u.enabled,t.accepting,
+                   k.service_id,s.name AS service_name,t.revision
             FROM hc_technician t JOIN hc_accounts u ON u.id=t.id
+            LEFT JOIN hc_technician_skill k ON k.technician_id=t.id
+            LEFT JOIN hc_services s ON s.id=k.service_id
             """;
     private final JdbcClient db;
     private final AccountService accounts;
@@ -144,13 +153,7 @@ public class TechnicianService {
                                                 "Không tìm thấy kỹ thuật viên."));
         Rules rules =
                 new Rules(
-                        new LinkedHashSet<>(
-                                db.sql(
-                                                "SELECT service_id FROM hc_technician_skill WHERE"
-                                                    + " technician_id=?")
-                                        .param(id)
-                                        .query(String.class)
-                                        .list()),
+                        profile.serviceId == null ? Set.of() : Set.of(profile.serviceId),
                         new LinkedHashSet<>(
                                 db.sql(
                                                 "SELECT area_id FROM hc_technician_area WHERE"
@@ -212,12 +215,9 @@ public class TechnicianService {
             checkInterval(ends, s.weekday, s.startMin, s.endMin);
         for (var l : r.leaves.stream().sorted(Comparator.comparingInt(Leave::startMin)).toList())
             checkInterval(ends, l.leaveDate, l.startMin, l.endMin);
-        if (!r.skills.isEmpty()) {
-            int matches = db.sql("SELECT COUNT(*) FROM hc_services WHERE id IN (:ids)")
-                    .param("ids", r.skills).query(Integer.class).single();
-            if (matches != r.skills.size()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kỹ năng không hợp lệ.");
-            }
+        if (r.skills.size() != 1 || db.sql("SELECT COUNT(*) FROM hc_services WHERE id=?")
+                .param(r.skills.iterator().next()).query(Integer.class).single() != 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hãy chọn đúng một dịch vụ hợp lệ.");
         }
         if (!r.areas.isEmpty()) {
             // A paused area can remain on the same technician's roster, but cannot be added.
@@ -251,11 +251,7 @@ public class TechnicianService {
                 || input.password.isBlank())
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Cần email và mật khẩu cho tài khoản mới.");
-        var rules =
-                input.rules == null
-                        ? new Rules(Set.of(), Set.of(), List.of(), List.of())
-                        : input.rules;
-        validate(rules, null);
+        validate(input.rules, null);
         boolean enabled = !Boolean.FALSE.equals(input.enabled);
         boolean accepting = enabled && !Boolean.FALSE.equals(input.accepting);
         String id =
@@ -270,7 +266,7 @@ public class TechnicianService {
         db.sql("INSERT INTO hc_technician(id,accepting) VALUES(?,?)")
                 .params(id, accepting ? 1 : 0)
                 .update();
-        saveRules(id, rules);
+        saveRules(id, input.rules);
         return detail(id);
     }
 
@@ -284,7 +280,7 @@ public class TechnicianService {
                 || input.password != null)
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Kiểm tra phiên bản và các trường cập nhật.");
-        // This update serializes calendar changes with TV2's lockCalendar call.
+        // Serialize roster changes with assignments that use lockCalendar.
         int rows =
                 db.sql(
                                 "UPDATE hc_technician SET accepting=?,revision=revision+1 WHERE"
@@ -295,16 +291,14 @@ public class TechnicianService {
             throw conflict(
                     "STALE_TECHNICIAN", "Hồ sơ đã đổi. Vui lòng tải lại.", detail(id).profile);
         validate(input.rules, id);
+        // Visits booked before the one-service rule keep their worker and still block time off.
+        boolean sameService = db.sql("SELECT COUNT(*) FROM hc_technician_skill WHERE technician_id=? AND service_id=?")
+                .params(id, input.rules.skills.iterator().next()).query(Integer.class).single() == 1;
         var conflicts =
                 assignments(id).stream()
-                        .filter(
-                                a ->
-                                        !input.enabled
-                                                || !input.rules.covers(
-                                                        a.serviceId,
-                                                        a.areaId,
-                                                        a.startsAt,
-                                                        a.endsAt))
+                        .filter(a -> !input.enabled
+                                || (!sameService && !input.rules.skills.contains(a.serviceId))
+                                || !input.rules.coversShift(a.areaId, a.startsAt, a.endsAt))
                         .toList();
         if (!conflicts.isEmpty())
             throw conflict(
@@ -331,8 +325,7 @@ public class TechnicianService {
     }
 
     private void saveRules(String id, Rules r) {
-        for (var skill : r.skills)
-            db.sql("INSERT INTO hc_technician_skill VALUES(?,?)").params(id, skill).update();
+        db.sql("INSERT INTO hc_technician_skill VALUES(?,?)").params(id, r.skills.iterator().next()).update();
         for (var area : r.areas)
             db.sql("INSERT INTO hc_technician_area VALUES(?,?)").params(id, area).update();
         for (var s : r.shifts)
@@ -352,9 +345,7 @@ public class TechnicianService {
                     HttpStatus.NOT_FOUND, "Không tìm thấy kỹ thuật viên.");
     }
 
-    /**
-     * Tests workforce rules only. TV2 checks existing bookings under lockCalendar before assigning.
-     */
+    /** Callers must also check for overlapping bookings under lockCalendar before assigning. */
     public boolean availableByRoster(
             String id, String serviceId, String areaId, LocalDateTime start, LocalDateTime end) {
         var t = detail(id);

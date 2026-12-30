@@ -1,0 +1,4 @@
+p { margin:.55rem 0; white-space:pre-line; }
+ol { list-style:none; margin:.7rem 0; padding:0 0 0 .8rem; border-left:2px solid var(--line); }
+li { padding:.3rem 0; font-size:.89rem; }
+small { display:block; margin-bottom:.25rem; }

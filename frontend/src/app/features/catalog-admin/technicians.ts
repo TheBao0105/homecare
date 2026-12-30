@@ -6,7 +6,7 @@ import { Account, Area, HomeCareApi, Offering, message } from '../../core/api';
 interface Shift { weekday: number; startMin: number; endMin: number; }
 interface Leave { leaveDate: string; startMin: number; endMin: number; }
 interface Rules { skills: string[]; areas: string[]; shifts: Shift[]; leaves: Leave[]; }
-interface Technician extends Account { enabled: boolean; accepting: boolean; revision: number; }
+interface Technician extends Account { enabled: boolean; accepting: boolean; revision: number; serviceName: string; }
 interface Assignment { bookingId: string; startsAt: string; endsAt: string; }
 interface Detail { profile: Technician; rules: Rules; assignments: Assignment[]; }
 
@@ -14,7 +14,7 @@ interface Detail { profile: Technician; rules: Rules; assignments: Assignment[];
   selector: 'hc-technicians',
   imports: [FormsModule],
   templateUrl: './technicians.html',
-  styles: [':host { display: block; grid-column: 1 / -1; }'],
+  styleUrl: './technicians.css',
 })
 export class TechnicianEditor {
   readonly services = input.required<Offering[]>();
@@ -61,8 +61,8 @@ export class TechnicianEditor {
     } catch (e) { this.error.set(message(e, 'Không mở được hồ sơ.')); }
     finally { this.busy.set(false); }
   }
-  toggle(key: 'skills' | 'areas', id: string, checked: boolean) {
-    this.rules[key] = checked ? [...this.rules[key], id] : this.rules[key].filter(v => v !== id);
+  toggleArea(id: string, checked: boolean) {
+    this.rules.areas = checked ? [...this.rules.areas, id] : this.rules.areas.filter(v => v !== id);
   }
   time(min: number) {
     if (!Number.isFinite(min)) return '';

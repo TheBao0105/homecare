@@ -20,6 +20,7 @@ type AdminSection = 'services' | 'areas' | 'technicians' | 'customers';
 @Component({
   imports: [CurrencyPipe, FormsModule, TechnicianEditor, CustomerList],
   templateUrl: './admin.html',
+  styleUrl: './admin.css',
 })
 export class AdminPage {
   private readonly api = inject(HomeCareApi);
@@ -102,6 +103,8 @@ export class AdminPage {
       priceVnd: 0,
       unit: 'lượt',
       durationMinutes: 60,
+      requiresQuote: false, repairMinutes: 90, requiresPhotos: false, autoAssign: true,
+      warrantyDays: 0, warrantyScope: '',
       active: true,
     };
   }

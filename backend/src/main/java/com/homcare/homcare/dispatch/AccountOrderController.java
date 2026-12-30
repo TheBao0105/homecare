@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,8 +35,9 @@ class AccountOrderController {
     }
 
     @GetMapping
-    List<OrderService.Order> mine(@AuthenticationPrincipal AccountService.Login customer) {
-        return orders.list(customer.accountId());
+    List<OrderService.Order> mine(@AuthenticationPrincipal AccountService.Login customer,
+                                  @RequestParam(required = false) String bookingId) {
+        return orders.list(customer.accountId(), bookingId);
     }
 
     @PostMapping("/{id}/review")

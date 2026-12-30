@@ -2,9 +2,7 @@ package com.homcare.homcare.dispatch;
 
 import java.util.List;
 
-/**
- * Seam between the dispatch screen (TV3) and the booking engine (TV2).
- */
+/** Booking operations shared with the dispatch board. */
 public interface BookingFlow {
     record Actor(String id, String name) {}
 

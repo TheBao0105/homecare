@@ -1,0 +1,13 @@
+<a class="text-link" routerLink="/dich-vu" queryParamsHandling="preserve">← Danh mục dịch vụ</a>
+@if (offer(); as value) {
+  <article class="panel detail">
+    <h1>{{ value.name }}</h1><p class="muted">{{ value.description }}</p>
+    <hc-service-facts [offer]="value" />
+    @if (!session.user() || session.user()?.role === 'CUSTOMER') {
+      <a class="button button-gold" [routerLink]="['/dat-lich', value.id]" [queryParams]="{revision: value.revision}">
+        {{ session.user() ? 'Đặt lịch' : 'Đăng nhập để đặt lịch' }}
+      </a>
+    }
+  </article>
+} @else if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@else { <p class="notice" role="status">Đang tải chi tiết…</p> }

@@ -1,0 +1,165 @@
+<div class="heading">
+  <a class="text-link" routerLink="/don-cua-toi">← Đơn của tôi</a>
+  @if (due()) { <h1>Thanh toán</h1> }
+</div>
+@if (order(); as item) {
+  @if (due()) {
+    @if (created()) {
+      <p role="status" class="notice">
+        <strong>Chưa thanh toán.</strong>
+        HomeCare sẽ cập nhật khi nhận được tiền.
+      </p>
+    }
+    <div class="checkout">
+      <section class="summary panel" aria-label="Thông tin đơn">
+        <div>
+          <h2>{{ item.serviceName }}</h2>
+          <p><svg class="icon" aria-hidden="true"><use href="icons.svg#clock"/></svg>{{ slot(item) }}</p>
+          <p><svg class="icon" aria-hidden="true"><use href="icons.svg#pin"/></svg>{{ item.addressText }}, {{ item.areaName }}</p>
+          @if (item.technicianName) {
+            <p><svg class="icon" aria-hidden="true"><use href="icons.svg#user"/></svg>{{ item.technicianName }}</p>
+          }
+        </div>
+        <div class="total">{{ item.status === 'COMPLETED' ? 'Cần thanh toán' : 'Tổng tiền dịch vụ' }}
+          <strong>{{ item.priceVnd | currency:'VND':'symbol':'1.0-0' }}</strong>
+        </div>
+        <a class="text-link" [routerLink]="['/lich-hen', item.id]">Xem chi tiết lịch hẹn →</a>
+      </section>
+
+      <section class="panel payment" aria-label="Phương thức thanh toán">
+        @if (item.canPaySePay && !item.cashRequested) {
+          @if (item.sePayMode === 'TEST') {
+            <p class="notice test-mode" role="alert">
+              <strong>SePay · Test Mode</strong> Chỉ mô phỏng thanh toán. Không chuyển tiền thật vào tài khoản này.
+            </p>
+          }
+          <div class="methods" role="group" aria-label="Chọn cách thanh toán">
+            <button type="button" [disabled]="sendingCash()" [attr.aria-pressed]="method() === 'SEPAY'" (click)="select('SEPAY')">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#qr"/></svg>
+              {{ item.sePayMode === 'TEST' ? 'Mô phỏng SePay' : 'Chuyển khoản QR' }}
+            </button>
+            <button type="button" [disabled]="sendingCash()" [attr.aria-pressed]="method() === 'CASH'" (click)="select('CASH')">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#cash"/></svg>Tiền mặt
+            </button>
+          </div>
+        }
+        @if (method() === 'SEPAY' && item.canPaySePay) {
+          @if (loadingQr()) {
+            <p role="status">Đang tạo mã thanh toán…</p>
+          } @else if (qrError()) {
+            <p class="notice error" role="alert">{{ qrError() }}</p>
+            <button type="button" class="button button-outline" (click)="loadQr()">Thử lại</button>
+          } @else if (checkout(); as qr) {
+            @if (qr.mode === 'TEST') {
+              <p class="hint">Trong SePay, mở <strong>Test Mode → Mô phỏng giao dịch</strong>.
+                Chọn tài khoản bên dưới và <strong>Tiền vào</strong>, rồi nhập đúng số tiền và nội dung chuyển khoản.</p>
+            } @else {
+              @if (item.status !== 'COMPLETED') {
+                <p class="care-note">Bạn có thể trả trước hoặc trả tiền mặt tại nhà trước khi đóng đơn. Nếu đã chuyển khoản, hãy liên hệ HomeCare khi cần hủy lịch.</p>
+              }
+              <p class="hint">Quét mã QR bằng ứng dụng ngân hàng hoặc sao chép đúng số tiền và nội dung chuyển khoản.</p>
+            }
+            <div class="transfer" [class.simulation]="qr.mode === 'TEST'">
+              @if (qr.mode === 'LIVE') {
+                @if (imageFailed()) {
+                  <p class="notice" role="alert">Không tải được mã QR. Hãy sao chép thông tin để chuyển khoản thủ công.</p>
+                } @else {
+                  <img [src]="qr.qrUrl" alt="Mã QR chuyển khoản qua SePay" width="220" height="220"
+                    referrerpolicy="no-referrer" (error)="imageFailed.set(true)">
+                }
+              }
+              <dl>
+                <div><dt>Ngân hàng</dt><dd>{{ qr.bank }}</dd></div>
+                @for (field of transferFields(); track field.label) {
+                  @let result = copyResult()?.label === field.label ? copyResult() : null;
+                  @let label = field.label.toLowerCase();
+                  <div [class.copied]="result?.success">
+                    <dt><span role="status">{{ result?.success ? 'Đã sao chép ' + label : field.label }}</span></dt>
+                    <dd>{{ typeof field.value === 'number' ? (field.value | currency:'VND':'symbol':'1.0-0') : field.value }}</dd>
+                    <dd class="copy-action">
+                      <button type="button" [attr.aria-label]="'Sao chép ' + label" [title]="'Sao chép ' + label"
+                        (click)="copy(field.value, field.label)">
+                        <svg class="icon" aria-hidden="true"><use [attr.href]="result?.success ? 'icons.svg#check' : 'icons.svg#copy'"/></svg>
+                      </button>
+                    </dd>
+                    @if (result && !result.success) {
+                      <dd class="copy-error" role="alert">Hãy chọn và sao chép {{ label }} thủ công trên thiết bị này.</dd>
+                    }
+                  </div>
+                }
+              </dl>
+            </div>
+          }
+        } @else {
+          <div class="cash">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#cash"/></svg>
+            @if (item.cashRequested) {
+              <h2>Đã gửi yêu cầu thanh toán tiền mặt</h2>
+              <p>Đang chờ quản trị viên hoặc kỹ thuật viên xác nhận đã nhận tiền.</p>
+            } @else {
+              <p>Gửi yêu cầu đến quản trị viên và kỹ thuật viên phụ trách. Đơn chỉ được tính là đã thanh toán khi họ xác nhận đã nhận tiền.</p>
+              <button class="button button-gold" type="button" [disabled]="sendingCash()" (click)="requestCash()">
+                {{ sendingCash() ? 'Đang gửi yêu cầu…' : 'Thanh toán tiền mặt' }}
+              </button>
+            }
+          </div>
+        }
+        @if (waiting()) {
+          <div class="waiting">
+            <div role="status">
+              <strong><svg class="icon" aria-hidden="true"><use href="icons.svg#clock"/></svg>
+                {{ checked() ? 'Chưa ghi nhận thanh toán' : 'Chờ xác nhận thanh toán' }}
+              </strong>
+              <p>{{ disconnected() ? 'Mất kết nối cập nhật. Bạn có thể kiểm tra ngay.' : 'Trạng thái sẽ tự cập nhật.' }}</p>
+            </div>
+            <button type="button" class="button button-primary" [disabled]="checking()" (click)="check(true)">
+              {{ checking() ? 'Đang kiểm tra…' : 'Kiểm tra ngay' }}
+            </button>
+          </div>
+        }
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+        @if ((waiting() || item.canPaySePay) && !(item.sePayMode === 'TEST' && method() === 'SEPAY')) {
+          <p class="reminder">Nếu đã trả tiền, vui lòng chờ xác nhận và không thanh toán lần nữa.</p>
+        }
+      </section>
+    </div>
+  } @else {
+    <section class="panel result" role="status">
+      @if (item.paymentStatus === 'PAID') {
+        @if (item.receipt?.sePayMode === 'TEST') {
+          <p class="notice test-mode"><strong>SePay · Test Mode</strong> Biên nhận mô phỏng, không có giao dịch thật.</p>
+        } @else if (item.receipt?.method === 'SEPAY' && !item.receipt?.sePayMode) {
+          <p class="notice test-mode">Biên nhận cũ chưa ghi chế độ SePay. Hãy đối chiếu sao kê nếu cần xác nhận tiền thật.</p>
+        }
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>
+        <h1>Đã thanh toán</h1>
+        @if (created() && item.status === 'ASSIGNED') {
+          <p>Đặt lịch thành công.</p>
+        }
+        <strong>{{ (item.receipt?.amountVnd ?? item.priceVnd) | currency:'VND':'symbol':'1.0-0' }}</strong>
+        @if (item.receipt; as receipt) {
+          <p>{{ labels[receipt.method] }}@if (receipt.paidAt) { · {{ stamp(receipt.paidAt) }} }</p>
+        }
+      } @else if (item.status === 'CANCELLED') {
+        <h1>Đơn đã hủy</h1>
+        <p>Bạn không cần thanh toán cho đơn này.</p>
+      } @else if (item.paymentStatus === 'FREE' || !item.priceVnd) {
+        <h1>Không cần thanh toán</h1>
+        <p>{{ item.paymentStatus === 'FREE' ? 'Đơn bảo hành miễn phí.' : 'Đơn này không phát sinh chi phí.' }}</p>
+      } @else {
+        <h1>Không thể thanh toán đơn này</h1>
+      }
+      <h2>{{ item.serviceName }}</h2>
+      <p>{{ slot(item) }}</p>
+      <a class="button button-primary" [routerLink]="['/lich-hen', item.id]">Xem chi tiết lịch hẹn</a>
+    </section>
+  }
+} @else if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+  @if (created()) {
+    <p>Hãy kiểm tra <a class="text-link" routerLink="/lich-hen">Lịch hẹn của tôi</a> trước khi đặt lại để tránh trùng lịch.</p>
+  }
+  <button class="button button-outline" type="button" (click)="open()">Tải lại thông tin thanh toán</button>
+} @else {
+  <p class="notice" role="status">Đang tải thông tin thanh toán…</p>
+}

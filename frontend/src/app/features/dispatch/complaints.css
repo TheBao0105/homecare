@@ -1,0 +1,4 @@
+.refresh { align-self:end; }
+.chosen { background:var(--paper); }
+.items strong { display:block; margin-top:.35rem; }
+.items li { padding-inline:.45rem; }

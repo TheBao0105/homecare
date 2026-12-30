@@ -1,0 +1,86 @@
+<div class="section-heading">
+  <h1>Đơn của tôi</h1>
+  <a class="text-link" routerLink="/dich-vu">Đặt thêm dịch vụ →</a>
+</div>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+@if (loading()) { <p class="notice" role="status">Đang tải đơn…</p> }
+@for (group of groups(); track group.due) {
+  <section class="panel" [class.due]="group.due">
+    @if (group.title) {
+      <h2>{{ group.title }} <span>{{ group.items.length }}</span></h2>
+    }
+    <ul class="items">
+      @for (order of group.items; track order.id) {
+        <li>
+          <div class="order-info">
+            <strong>{{ order.serviceName }}</strong>
+            <small>{{ statusLabel[order.status] }}</small>
+            <p>{{ slot(order) }} · {{ order.addressText }}, {{ order.areaName }}</p>
+            @if (order.technicianName) { <p>Kỹ thuật viên: {{ order.technicianName }}</p> }
+            @else if (order.status === 'PENDING') { <p>Đang chờ HomeCare phân công kỹ thuật viên</p> }
+            @if (order.review) {
+              <p>Bạn đã đánh giá {{ order.review.rating }}/5 sao@if (order.review.comment) { · “{{ order.review.comment }}” }</p>
+            }
+            <div class="links">
+              <a class="text-link" [routerLink]="['/lich-hen', order.id]">{{ order.status === 'COMPLETED' ? 'Chi tiết và bảo hành' : 'Chi tiết lịch hẹn' }}</a>
+              @if (order.canCancel) {
+                <button type="button" class="care-link text-link" [disabled]="busy()" (click)="cancel(order.id)">Hủy đơn</button>
+              }
+              @if (order.canReview) {
+                <button type="button" class="care-link text-link" [disabled]="busy()" (click)="start(order.id)">Đánh giá</button>
+              }
+            </div>
+          </div>
+          @if (group.due) {
+            <div class="pay">
+              <div>
+                <strong>{{ order.priceVnd | currency:'VND':'symbol':'1.0-0' }}</strong>
+                <p>{{ order.cashRequested ? 'Chờ xác nhận tiền mặt' : !order.canPaySePay ? 'Tiền mặt tại nhà' : order.sePayMode === 'TEST' ? 'SePay Test Mode hoặc tiền mặt' : 'Chuyển khoản QR hoặc tiền mặt' }}</p>
+              </div>
+              <a class="button button-gold" [routerLink]="['/don-cua-toi', order.id, 'thanh-toan']">{{ order.cashRequested ? 'Xem yêu cầu' : 'Thanh toán' }} <span aria-hidden="true">→</span></a>
+            </div>
+          } @else if (order.paymentStatus === 'PAID') {
+            <div class="paid">
+              <small class="active">
+                {{ order.receipt?.sePayMode === 'TEST' ? 'Đã thanh toán (mô phỏng)' : 'Đã thanh toán' }}
+                · {{ (order.receipt?.amountVnd ?? order.priceVnd) | currency:'VND':'symbol':'1.0-0' }}
+              </small>
+              <a class="text-link" [routerLink]="['/don-cua-toi', order.id, 'thanh-toan']">Xem biên nhận</a>
+            </div>
+          } @else if (order.status !== 'CANCELLED') {
+            @if (order.paymentStatus === 'FREE' || !order.priceVnd) {
+              <small class="active">{{ order.paymentStatus === 'FREE' ? 'Bảo hành miễn phí' : 'Miễn phí' }}</small>
+            } @else {
+              <strong>{{ order.priceVnd | currency:'VND':'symbol':'1.0-0' }}</strong>
+            }
+          }
+          @if (reviewing() === order.id) {
+            <form class="review" (ngSubmit)="submit(order.id)">
+              <fieldset>
+                <legend>Mức hài lòng</legend>
+                <div class="stars">
+                  @for (n of [1, 2, 3, 4, 5]; track n) {
+                    <label class="checkbox"><input type="radio" name="rating" [value]="n" [ngModel]="rating()"
+                      (ngModelChange)="rating.set($event)" required>{{ n }} sao</label>
+                  }
+                </div>
+              </fieldset>
+              <label>Nhận xét (không bắt buộc)
+                <textarea name="comment" rows="3" maxlength="1000" [ngModel]="comment()"
+                  (ngModelChange)="comment.set($event)"></textarea>
+              </label>
+              <p class="muted">Mỗi đơn chỉ được đánh giá một lần.</p>
+              <div class="actions">
+                <button type="submit" class="button button-gold" [disabled]="busy() || !rating()">Gửi đánh giá</button>
+                <button type="button" class="button button-outline" [disabled]="busy()" (click)="reviewing.set(null)">Hủy</button>
+              </div>
+            </form>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+} @empty {
+  @if (!loading() && !error()) { <p class="panel">Bạn chưa có đơn nào.</p> }
+}

@@ -1,0 +1,71 @@
+<div class="section-heading"><h1>Công việc của tôi</h1></div>
+<div class="tabs" role="group" aria-label="Loại công việc">
+  <button type="button" [attr.aria-pressed]="!finished()" (click)="show(false)">Đang được giao</button>
+  <button type="button" [attr.aria-pressed]="finished()" (click)="show(true)">Đã hoàn thành</button>
+</div>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+<section class="panel">
+  @if (jobs(); as list) {
+    <ul class="items">
+      @for (job of list; track job.id) {
+        <li [class.focused]="focus() === job.id">
+          <div>
+            <strong>{{ job.serviceName }}</strong> <hc-booking-status [status]="job.status" />
+            @if (job.paymentStatus === 'PAID') { <small class="active">Đã thanh toán · Không thu thêm</small> }
+            @else if (job.paymentStatus === 'FREE' || !job.priceVnd) { <small class="active">Miễn phí</small> }
+            <p>{{ slot(job) }}</p>
+            <p>{{ job.streetAddress }} · {{ job.areaName }}</p>
+            <p>Khách: {{ job.customer.fullName }}@if (job.customer.phone) { · <a [href]="'tel:' + job.customer.phone">{{ job.customer.phone }}</a> }</p>
+            @if (job.customerNote) { <p>Ghi chú của khách: {{ job.customerNote }}</p> }
+            @if (job.resultNote) { <p>Kết quả: {{ job.resultNote }}</p> }
+            @if (job.status !== 'CANCELLED' && (job.requiresPhotos || job.photoCount || job.workKind === 'SURVEY' || job.workKind === 'REPAIR' || !finished())) {
+              <button type="button" class="text-link care-link" [attr.aria-expanded]="opened() === job.id"
+                (click)="opened.set(opened() === job.id ? '' : job.id)">
+                {{ opened() === job.id ? 'Thu gọn' : job.workKind === 'SURVEY' || job.workKind === 'REPAIR' ? 'Báo giá và hình ảnh' : 'Hình ảnh công việc' }}
+              </button>
+              @if (job.requiresPhotos && !finished()) { <small>Cần ảnh {{ job.status === 'CONFIRMED' ? 'hiện trạng' : 'kết quả' }}</small> }
+              @if (opened() === job.id) {
+                <hc-work-photos role="TECHNICIAN" [order]="job" />
+                @if (job.workKind === 'SURVEY' || job.workKind === 'REPAIR') {
+                  <hc-quotes role="TECHNICIAN" [order]="job" />
+                }
+              }
+            }
+            @if (completing() === job.id) {
+              <form class="result" (ngSubmit)="complete(job)">
+                <label>Kết quả công việc
+                  <textarea name="resultNote" rows="3" maxlength="1000" required [(ngModel)]="resultNote"
+                            placeholder="Ví dụ: đã vệ sinh dàn lạnh, thay ron, máy chạy ổn định"></textarea>
+                </label>
+                <div class="actions">
+                  <button class="button button-primary" type="submit" [disabled]="busy() || !resultNote.trim()">Xác nhận hoàn thành</button>
+                  <button class="button button-outline" type="button" (click)="completing.set('')">Để sau</button>
+                </div>
+              </form>
+            }
+          </div>
+          @if (job.status === 'CONFIRMED' && !job.cashRequested) {
+            <button class="button button-primary" type="button" [disabled]="busy()" (click)="start(job)">Bắt đầu</button>
+          } @else if ((job.cashRequested || job.status === 'IN_PROGRESS' || job.status === 'COMPLETED') && needsPayment(job)) {
+            <div>
+              <p>{{ job.cashRequested ? 'Khách yêu cầu thanh toán tiền mặt' : 'Chờ khách thanh toán' }} · {{ job.priceVnd.toLocaleString('vi-VN') }} ₫</p>
+              <div class="actions">
+                @if (job.cashRequested) {
+                  <button class="button button-gold" type="button" [disabled]="busy()" (click)="collect(job)">Xác nhận đã nhận tiền mặt</button>
+                }
+                <button class="button button-outline" type="button" [disabled]="busy()" (click)="checkPayment()">Kiểm tra thanh toán</button>
+              </div>
+            </div>
+          } @else if (job.status === 'IN_PROGRESS' && completing() !== job.id) {
+            <button class="button button-gold" type="button" [disabled]="busy()" (click)="openComplete(job)">Hoàn thành</button>
+          }
+        </li>
+      } @empty {
+        <li>{{ finished() ? 'Chưa có công việc hoàn thành.' : 'Chưa có công việc đang hoặc sắp thực hiện.' }}</li>
+      }
+    </ul>
+  } @else if (!error()) {
+    <p role="status">Đang tải công việc…</p>
+  }
+</section>

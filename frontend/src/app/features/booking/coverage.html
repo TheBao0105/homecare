@@ -1,0 +1,28 @@
+@if (data(); as warranty) {
+  <div class="coverage" [class.valid]="warranty.coverage.status === 'ACTIVE'">
+    <div class="summary-line">
+      <strong>Bảo hành điện tử</strong>
+      <span>{{ labels[warranty.coverage.status] }}</span>
+    </div>
+    @if (warranty.coverage.days) {
+      <div>{{ warranty.coverage.scope }}</div>
+      <small>Từ {{ date(warranty.coverage.issuedOn) }} đến hết {{ date(warranty.coverage.expiresOn) }} · {{ warranty.coverage.days }} ngày</small>
+    }
+    @if (warranty.visits.length) {
+      <strong>Đã lập {{ warranty.visits.length }} lịch làm lại miễn phí</strong>
+      @for (visit of warranty.visits; track visit.id) {
+        <div>
+          <a class="text-link" [routerLink]="admin() ? ['/dieu-phoi'] : ['/lich-hen',visit.id]"
+             [queryParams]="admin() ? {order:visit.id} : null">{{ when(visit.startsAt) }} · {{ statuses[visit.status] }} →</a>
+          <small>
+            <a class="text-link" [routerLink]="admin() ? ['/khieu-nai'] : ['/lich-hen', warranty.originalId]"
+               [queryParams]="admin() ? {order:warranty.originalId,ticket:visit.complaintId} : {ticket:visit.complaintId}">
+              Phiếu {{ visit.complaintId.slice(0,8) }} →
+            </a>
+            @if (visit.resultNote) { · {{ visit.resultNote }} }
+          </small>
+        </div>
+      }
+    }
+  </div>
+}

@@ -1,0 +1,5 @@
+.result { margin-top: .8rem; }
+.items > li { align-items: start; }
+.items > li > div { min-width:0; }
+.items > li.focused { padding:1rem; border-left:3px solid var(--brand); background:var(--paper); }
+.care-link { margin:.55rem .5rem 0 0; }

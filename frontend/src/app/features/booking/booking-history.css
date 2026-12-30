@@ -1,0 +1,5 @@
+.booking-history { list-style: none; margin: 0; padding: 0 0 0 1.1rem; border-left: 2px solid var(--line); }
+li { position: relative; display: grid; gap: .15rem; padding: 0 0 1rem .4rem; font-size: .92rem; }
+li::before { content: ''; position: absolute; left: -1.45rem; top: .35rem; width: .6rem; height: .6rem;
+  border-radius: 50%; background: var(--brand); }
+li:last-child { padding-bottom: 0; }

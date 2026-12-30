@@ -29,6 +29,15 @@ describe('HomeCare role guards', () => {
     expect(router.parseUrl(router.url).queryParams['next']).toBe('/quan-tri');
   });
 
+  it('returns visitors to the selected payment after signing in', async () => {
+    const harness = await openAs(null);
+    const payment = '/don-cua-toi/B1/thanh-toan';
+    await harness.navigateByUrl(payment);
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('/dang-nhap?');
+    expect(router.parseUrl(router.url).queryParams['next']).toBe(payment);
+  });
+
   for (const role of ['ADMIN', 'TECHNICIAN'] as const) {
     it(`restricts a new ${role} to the password form before activation`, async () => {
       const harness = await openAs(role, vi.fn(), true);
@@ -40,6 +49,32 @@ describe('HomeCare role guards', () => {
       expect(harness.routeNativeElement?.querySelector('[name="profileName"]')).toBeNull();
     });
   }
+
+  it('edits an existing address in the shared form without overwriting the saved address before submission', async () => {
+    const address = { id: 'a1', label: 'Nhà', areaId: 'z1', areaName: 'Trung tâm', streetAddress: '12 Lê Lợi', serviceable: true };
+    const updated = { ...address, streetAddress: '24 Nguyễn Huệ' };
+    const mutate = vi.fn().mockResolvedValue(updated);
+    const harness = await openAs('CUSTOMER', mutate);
+    vi.spyOn(TestBed.inject(HomeCareApi), 'get').mockImplementation(async path =>
+      path === '/account/addresses' ? [address] : [{ id: 'z1', name: 'Trung tâm', active: true }]);
+    await harness.navigateByUrl('/tai-khoan');
+    const el = harness.routeNativeElement!;
+    await vi.waitFor(() => expect(el.querySelector('.items li button')?.textContent).toContain('Sửa'));
+    el.querySelector<HTMLButtonElement>('.items li button')!.click();
+    const street = () => el.querySelector<HTMLTextAreaElement>('hc-address-form textarea');
+    await vi.waitFor(() => expect(street()?.value).toBe(address.streetAddress));
+    const field = street()!;
+    field.value = updated.streetAddress;
+    field.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.items')?.textContent).toContain('12 Lê Lợi');
+    el.querySelector<HTMLButtonElement>('hc-address-form [type="submit"]')!.click();
+    await vi.waitFor(() => expect(el.querySelector('.items')?.textContent).toContain('24 Nguyễn Huệ'));
+    expect(mutate).toHaveBeenCalledWith('PUT', '/account/addresses/a1',
+      { areaId: 'z1', label: 'Nhà', streetAddress: '24 Nguyễn Huệ' });
+    expect(el.querySelectorAll('.items li')).toHaveLength(1);
+    expect(TestBed.inject(Router).url).toBe('/tai-khoan');
+  });
 
   it('checks password confirmation and returns to login after a successful change', async () => {
     const mutate = vi.fn().mockResolvedValue(undefined);
@@ -78,6 +113,9 @@ describe('HomeCare role guards', () => {
       expect(router.url).toBe(role === 'ADMIN' ? '/quan-tri' : '/tai-khoan');
       await harness.navigateByUrl('/dat-lich/service');
       expect(router.url).toBe(role === 'CUSTOMER' ? '/dat-lich/service' : '/tai-khoan');
+      const payment = '/don-cua-toi/B1/thanh-toan';
+      await harness.navigateByUrl(payment);
+      expect(router.url).toBe(role === 'CUSTOMER' ? payment : '/tai-khoan');
       await harness.navigateByUrl('/tai-khoan?service=service');
       const text = harness.routeNativeElement?.textContent ?? '';
       expect(text).toContain('Đổi mật khẩu');

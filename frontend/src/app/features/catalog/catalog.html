@@ -38,8 +38,14 @@
         <h3>{{ offer.name }}</h3>
         <p class="muted">{{ offer.description }}</p>
         <hc-service-facts [offer]="offer" />
-        <a class="text-link" [routerLink]="['/dich-vu', offer.id]" queryParamsHandling="merge" [queryParams]="{all: expanded() ? 1 : null}"
-          [attr.aria-label]="'Xem chi tiết ' + offer.name">Xem chi tiết <span aria-hidden="true">→</span></a>
+        <div class="actions">
+          <a class="text-link" [routerLink]="['/dich-vu', offer.id]" queryParamsHandling="merge"
+             [queryParams]="{all: expanded() ? 1 : null}" [attr.aria-label]="'Xem chi tiết ' + offer.name">Xem chi tiết</a>
+          @if (!session.user() || session.user()?.role === 'CUSTOMER') {
+            <a class="button button-gold" [routerLink]="['/dat-lich', offer.id]" [queryParams]="{revision: offer.revision}"
+               [attr.aria-label]="'Đặt lịch ' + offer.name">Đặt lịch <span aria-hidden="true">→</span></a>
+          }
+        </div>
       </article>
     } @empty {
       <div class="notice" role="status">

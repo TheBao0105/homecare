@@ -23,26 +23,36 @@ class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountService accounts) throws Exception {
         return http
                 .userDetailsService(accounts)
-                .csrf(csrf -> csrf.spa())
+                .csrf(csrf -> csrf.spa().ignoringRequestMatchers("/api/sepay/webhook"))
                 .requestCache(cache -> cache.disable())
                 .addFilterBefore(new AccountStatusFilter(accounts), AuthorizationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/sepay/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/services",
                                 "/api/services/*", "/api/categories", "/api/areas").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/account/password").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/account/profile").hasAnyRole("ADMIN", "CUSTOMER", "TECHNICIAN")
+                        .requestMatchers(HttpMethod.GET, "/api/account/notifications", "/api/account/attachments/*",
+                                "/api/ws/booking-completions")
+                            .hasAnyRole("CUSTOMER", "TECHNICIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/account/notifications/*/read")
+                            .hasAnyRole("CUSTOMER", "TECHNICIAN", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/bookings", "/api/bookings/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/technician/jobs", "/api/technician/jobs/**").hasRole("TECHNICIAN")
                         .requestMatchers("/api/account/addresses", "/api/account/addresses/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/account/booking-selection").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/account/assignments").hasRole("TECHNICIAN")
                         .requestMatchers(HttpMethod.GET, "/api/account/orders").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/ws/payments/*").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/account/bookings", "/api/account/orders/*/cancel").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/account/jobs").hasRole("TECHNICIAN")
                         .requestMatchers(HttpMethod.POST, "/api/account/jobs/*/start", "/api/account/jobs/*/complete").hasRole("TECHNICIAN")
-                        .requestMatchers(HttpMethod.POST, "/api/account/orders/*/review").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/account/orders/*/review", "/api/account/orders/*/sepay")
+                            .hasRole("CUSTOMER")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, failure) -> response.setStatus(401))

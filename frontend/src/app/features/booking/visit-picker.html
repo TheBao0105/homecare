@@ -1,0 +1,39 @@
+@if (!open()) {
+  <button type="button" class="button button-primary" (click)="show()">{{ title[purpose()] }}</button>
+} @else {
+  <form (ngSubmit)="save()" class="visit">
+    <strong>{{ title[purpose()] }}</strong>
+    @if (purpose() === 'RESCHEDULE') {
+      <span>Lịch hiện tại · {{ slot(booking()) }}</span>
+      @if (booking().technician) { <small>Chỉ hiển thị giờ trống của {{ booking().technician?.fullName }}.</small> }
+    }
+    @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+    <div class="field-row">
+      <label>Ngày hẹn mới
+        <input name="newDate" type="date" [min]="min" [max]="max()" [ngModel]="date()"
+           (ngModelChange)="load($event)" [disabled]="saving()" required>
+      </label>
+      <label>Khung giờ trống
+        <select name="slot" [ngModel]="selected()" (ngModelChange)="selected.set($event)"
+                [disabled]="loading() || saving() || !slots().length" required>
+          <option value="">Chọn khung giờ</option>
+          @for (t of slots(); track t.startsAt) {
+            <option [value]="t.startsAt">{{ timeOf(t.startsAt) }} – {{ timeOf(t.endsAt) }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (loading()) { <small role="status">Đang kiểm tra lịch thợ…</small> }
+    @else if (!slots().length && !error()) { <small>Không còn khung giờ phù hợp. Hãy chọn ngày khác.</small> }
+    @if (purpose() === 'RESCHEDULE') {
+      <label>Lý do đổi lịch (không bắt buộc)<input name="changeReason" maxlength="500" [(ngModel)]="reason"></label>
+    }
+    @if (selected()) { <span class="summary-line">Lịch mới · {{ timeOf(selected()) }} ngày {{ dayOf(date()) }}</span> }
+    <div class="actions">
+      <button class="button button-gold" type="submit" [disabled]="!selected() || saving() || loading()">
+        {{ saving() ? 'Đang lưu…' : 'Xác nhận lịch mới' }}
+      </button>
+      <button class="button button-outline" type="button" (click)="close()" [disabled]="saving()">Để sau</button>
+    </div>
+  </form>
+}

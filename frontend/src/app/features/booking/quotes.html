@@ -1,0 +1,118 @@
+<section class="care-block">
+  <div class="section-heading">
+    <h3>{{ order().workKind === 'SURVEY' ? 'Báo giá sau khảo sát' : 'Hạng mục sửa chữa' }}</h3>
+    <button type="button" class="text-link care-link" [disabled]="busy()" (click)="load()">Làm mới</button>
+  </div>
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+  @if (summary(); as data) {
+    <div class="care-note">Phí khảo sát {{ data.surveyFee | currency:'VND':'symbol':'1.0-0' }} thu riêng một lần.</div>
+    @if (data.quotes[0]; as current) {
+      @for (q of data.quotes; track q.id; let first = $first) {
+        <details [open]="first" class="quote">
+          <summary>Bản {{ q.version }} · {{ states[q.status] }}</summary>
+          <small>{{ q.technicianName }} · {{ stamp(q.createdMs) }}</small>
+          @if (canDecide(q)) {
+            <div class="actions">
+              <button type="button" class="text-link care-link" [disabled]="busy()" (click)="choose(q,true)">Duyệt tất cả</button>
+              <button type="button" class="text-link care-link" [disabled]="busy()" (click)="choose(q,false)">Từ chối tất cả</button>
+            </div>
+          }
+          @for (line of q.items; track line.id) {
+            <div class="quote-row">
+              <div>
+                <small>{{ types[line.type] }}</small>
+                <strong>{{ line.description }}</strong>
+                <span>{{ line.quantity }} {{ line.unit }} × {{ line.unitPrice | currency:'VND':'symbol':'1.0-0' }}</span>
+              </div>
+              <strong>{{ line.quantity * line.unitPrice | currency:'VND':'symbol':'1.0-0' }}</strong>
+              @if (canDecide(q)) {
+                <div class="actions" role="group" [attr.aria-label]="line.description">
+                  <label class="checkbox"><input type="radio" [name]="line.id" [value]="true"
+                    [(ngModel)]="decisions[line.id]" [disabled]="busy()">Đồng ý</label>
+                  <label class="checkbox"><input type="radio" [name]="line.id" [value]="false"
+                    [(ngModel)]="decisions[line.id]" [disabled]="busy()">Từ chối</label>
+                </div>
+              } @else if (line.approved !== null) {
+                <span [class.active]="line.approved">{{ line.approved ? 'Đã duyệt' : 'Từ chối' }}</span>
+              }
+            </div>
+          }
+          @if (role() !== 'TECHNICIAN' || order().workKind !== 'REPAIR') {
+            <div class="amount">Tổng báo giá <strong>{{ q.totalVnd | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          }
+          @if (canDecide(q)) {
+            <div class="amount active">Tiền sửa đã chọn <strong>{{ chosenTotal(q) | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+            <button type="button" class="button button-gold" (click)="decide(q)" [disabled]="busy() || !complete(q)">
+              {{ busy() ? 'Đang lưu…' : 'Xác nhận lựa chọn' }}
+            </button>
+            @if (!complete(q)) { <small>Chọn đồng ý hoặc từ chối cho từng khoản.</small> }
+          } @else if (q.approvedVnd !== null && q.decidedMs) {
+            <div class="amount active">Tiền sửa được duyệt <strong>{{ q.approvedVnd | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+            <small>{{ q.decidedBy }} · {{ stamp(q.decidedMs) }}</small>
+          }
+        </details>
+      }
+      @if (data.repairId && data.repairStatus) {
+        <p class="care-note">Lịch sửa · {{ status[data.repairStatus] }}</p>
+        @if (role() === 'CUSTOMER') {
+          @if (order().workKind === 'REPAIR') {
+            <a class="text-link" [routerLink]="['/lich-hen', data.surveyId]">Xem đơn khảo sát →</a>
+          } @else {
+            <a class="text-link" [routerLink]="['/lich-hen', data.repairId]">Xem lịch sửa →</a>
+          }
+        } @else if (role() === 'ADMIN') {
+          <a class="text-link" routerLink="/dieu-phoi"
+            [queryParams]="{order: order().workKind === 'REPAIR' ? data.surveyId : data.repairId}">Xem đơn liên kết →</a>
+        }
+      } @else if (current.status === 'APPROVED' || current.status === 'PARTIALLY_APPROVED') {
+        @if (customerBooking(); as booking) {
+          @if (booking.status === 'COMPLETED') {
+            <small>Ca sửa dự kiến {{ data.repairMinutes }} phút. Chỉ tính phí hạng mục đã duyệt.</small>
+            <hc-visit-picker [booking]="booking" purpose="REPAIR" [version]="current.version" [approvedVnd]="current.approvedVnd" (reload)="load()" />
+          } @else { <p class="notice">Bạn có thể chọn lịch sửa khi thợ hoàn tất khảo sát.</p> }
+        }
+      } @else if (current.status === 'REJECTED') {
+        <p class="care-note">Khách đã từ chối các hạng mục. Chỉ thu phí khảo sát.</p>
+      }
+    } @else { <p class="muted">Chưa có báo giá. Thợ lập báo giá khi bắt đầu khảo sát.</p> }
+    @if (role() === 'TECHNICIAN' && order().workKind === 'SURVEY' && !data.repairId &&
+      (order().status === 'IN_PROGRESS' || order().status === 'COMPLETED')) {
+      @if (!editing()) {
+        <button class="button button-primary" type="button" (click)="edit(data.quotes[0])">
+          {{ data.quotes.length ? 'Lập bản thay thế' : 'Lập báo giá' }}
+        </button>
+      } @else {
+        <form #editor="ngForm" (ngSubmit)="submit()">
+          @if (data.quotes.length) { <p class="notice">Gửi bản mới sẽ yêu cầu khách duyệt lại từng khoản.</p> }
+          @for (line of draft; track line; let i = $index) {
+            <fieldset [disabled]="busy()">
+              <legend>Khoản {{ i+1 }}</legend>
+              <label>Loại chi phí
+                <select [name]="'kind'+i" [(ngModel)]="line.type">
+                  <option value="LABOR">Tiền công</option><option value="PART">Linh kiện</option><option value="MATERIAL">Vật tư</option>
+                </select>
+              </label>
+              <label>Nội dung<input [name]="'description'+i" required maxlength="180" [(ngModel)]="line.description"></label>
+              <div class="field-row">
+                <label>Số lượng<input type="number" [name]="'qty'+i" min="1" max="10000" step="1" required [(ngModel)]="line.quantity"></label>
+                <label>Đơn vị<input [name]="'unit'+i" required maxlength="30" [(ngModel)]="line.unit"></label>
+              </div>
+              <label>Đơn giá (₫)<input [name]="'price'+i" type="number" min="0" max="1000000000" required step="1" [(ngModel)]="line.unitPrice"></label>
+              <div class="amount">
+                <strong>{{ line.quantity * line.unitPrice | currency:'VND':'symbol':'1.0-0' }}</strong>
+                @if (draft.length > 1) { <button type="button" class="text-link care-link" (click)="draft.splice(i,1)">Bỏ khoản</button> }
+              </div>
+            </fieldset>
+          }
+          <button class="button button-outline" type="button" (click)="add()" [disabled]="busy() || draft.length >= 40">+ Thêm khoản</button>
+          <div class="amount">Tổng dự kiến <strong>{{ draftTotal() | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          <div class="actions">
+            <button class="button button-gold" type="submit" [disabled]="editor.invalid || busy() || !valid()">Gửi báo giá</button>
+            <button class="button button-outline" type="button" [disabled]="busy()" (click)="editing.set(false)">Hủy</button>
+          </div>
+        </form>
+      }
+    }
+  } @else if (!error()) { <small role="status">Đang tải báo giá…</small> }
+</section>

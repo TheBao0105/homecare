@@ -24,10 +24,15 @@
         </label>
       </div>
       <label>Trạng thái
-        <select name="status" [ngModel]="status()" (ngModelChange)="status.set($event)">
+        <select name="status" [ngModel]="status()" (ngModelChange)="status.set($event)" [disabled]="needsDispatch()">
           <option value="">Tất cả trạng thái</option>
           @for (item of statuses; track item) { <option [value]="item">{{ statusLabel[item] }}</option> }
         </select>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" name="needsDispatch" [ngModel]="needsDispatch()"
+          (ngModelChange)="needsDispatch.set($event); status.set('PENDING')">
+        Chỉ đơn tự phân công chưa thành công
       </label>
       <div class="actions">
         <button type="submit" class="button button-primary" [disabled]="loading()">Lọc đơn</button>
@@ -43,8 +48,13 @@
             <p>{{ slot(item) }} · {{ item.areaName }}</p>
             <p>{{ item.customerName }}@if (item.technicianName) { · {{ item.technicianName }} }</p>
             <small>{{ statusLabel[item.status] }}</small>
-            @if (item.status === 'COMPLETED') {
-              <small [class.active]="item.paymentStatus === 'PAID'">{{ paymentLabel[item.paymentStatus] }}</small>
+            @if (item.cashRequested || item.status === 'IN_PROGRESS' || item.status === 'COMPLETED' || item.paymentStatus === 'PAID') {
+              <small [class.active]="item.paymentStatus !== 'UNPAID' || !item.priceVnd">
+                @if (item.paymentStatus === 'UNPAID') {
+                  @if (item.priceVnd) { {{ item.cashRequested ? 'Chờ xác nhận tiền mặt' : 'Chưa thanh toán' }} · {{ item.priceVnd | currency:'VND':'symbol':'1.0-0' }} }
+                  @else { Miễn phí }
+                } @else { {{ paymentLabel[item.paymentStatus] }} }
+              </small>
             }
           </div>
           <button type="button" class="button button-outline" [disabled]="busy()" (click)="open(item.id)">Mở đơn</button>
@@ -77,10 +87,87 @@
             @else { Chưa phân công }
           </dd>
         </div>
-        <div><dt>Thanh toán</dt><dd>{{ paymentLabel[d.payment.status] }}</dd></div>
       </dl>
 
-      @if (d.booking.status === 'PENDING' || d.booking.status === 'ASSIGNED') {
+      @if (d.booking.cashRequested || d.booking.status === 'IN_PROGRESS' || d.booking.status === 'COMPLETED' || d.payment.status === 'PAID') {
+        <section id="order-payment" class="collection" aria-label="Thanh toán">
+          @if (d.payment.status === 'PAID') {
+            <div class="success notice">
+              <strong>{{ d.payment.sePayMode === 'TEST' ? 'Mô phỏng thu' : 'Đã thu' }} {{ d.payment.amountVnd | currency:'VND':'symbol':'1.0-0' }}</strong>
+              @if (d.payment.method) { · {{ methodLabel[d.payment.method] }} }
+              @if (d.payment.method === 'SEPAY' && !d.payment.sePayMode) { · Chưa rõ chế độ }
+              @if (d.payment.paidAt) { · {{ stamp(d.payment.paidAt) }} }
+            </div>
+          } @else if (d.payment.status === 'FREE' || !d.booking.priceVnd) {
+            <p class="notice success">{{ d.payment.status === 'FREE' ? 'Bảo hành miễn phí. Không thu thêm tiền.' : 'Đơn này không phát sinh chi phí.' }}</p>
+          } @else if (!d.booking.cashRequested) {
+            <p>Chờ khách chuyển khoản hoặc gửi yêu cầu thanh toán tiền mặt.</p>
+            <button type="button" class="button button-outline" [disabled]="busy()" (click)="refreshPayment(d.booking.id)">Kiểm tra lại</button>
+            @if (paymentNotice()) { <p role="status">{{ paymentNotice() }}</p> }
+          } @else if (confirmingCash()) {
+            <h3>Xác nhận tiền mặt</h3>
+            <p>Bạn đã nhận <strong>{{ collected() | currency:'VND':'symbol':'1.0-0' }}</strong> từ {{ d.booking.customerName }}?</p>
+            @if (collected() !== d.booking.priceVnd) {
+              <p class="notice">Số tiền này khác giá đơn {{ d.booking.priceVnd | currency:'VND':'symbol':'1.0-0' }}.</p>
+            }
+            <div class="actions">
+              <button type="button" class="button button-gold" [disabled]="busy()" (click)="collect(d.booking.id)">
+                {{ busy() ? 'Đang ghi nhận…' : 'Xác nhận đã thu' }}
+              </button>
+              <button type="button" class="button button-outline" [disabled]="busy()" (click)="confirmingCash.set(false)">Quay lại</button>
+            </div>
+          } @else {
+            <form (ngSubmit)="refreshPayment(d.booking.id, true)">
+              <div class="summary-line">
+                <h3>Khách yêu cầu thanh toán tiền mặt · {{ d.booking.priceVnd | currency:'VND':'symbol':'1.0-0' }}</h3>
+                @if (d.booking.workKind !== 'SURVEY' && d.booking.workKind !== 'REPAIR') {
+                  <button type="button" class="text-link care-link" [disabled]="busy()"
+                    (click)="editingAmount() ? resetAmount() : editingAmount.set(true)">
+                    {{ editingAmount() ? 'Dùng giá đơn' : 'Sửa số tiền' }}
+                  </button>
+                }
+              </div>
+              @if (editingAmount()) {
+                <label>Số tiền mặt đã thu (₫)
+                  <input type="number" name="collected" min="1" max="1000000000" step="1" inputmode="numeric" required
+                    [disabled]="busy()" [ngModel]="collected()" (ngModelChange)="collected.set($event)">
+                  @if (!validAmount()) { <small role="alert">Nhập số nguyên từ 1 đến 1.000.000.000 ₫.</small> }
+                </label>
+              }
+              <p class="muted">Chỉ ghi nhận khi đã nhận tiền mặt. Nếu khách đã chuyển khoản, hãy kiểm tra trạng thái.</p>
+              <div class="actions">
+                <button type="submit" class="button button-gold" [disabled]="busy() || !validAmount()">Ghi nhận tiền mặt</button>
+                <button type="button" class="button button-outline" [disabled]="busy()" (click)="refreshPayment(d.booking.id)">Kiểm tra lại</button>
+              </div>
+              @if (paymentNotice()) { <p class="notice" role="status">{{ paymentNotice() }}</p> }
+            </form>
+          }
+        </section>
+      }
+
+      @if (auto(); as state) {
+        @if (state.attempts.length || d.booking.status === 'PENDING') {
+          <section class="care-block">
+            <h3>Phân công tự động</h3>
+            @for (attempt of state.attempts; track attempt.id) {
+              <div class="care-note">{{ attempt.detail }} <small>· {{ localStamp(attempt.createdMs) }}</small></div>
+            }
+            @if (state.enabled && d.booking.status === 'PENDING') {
+              <button type="button" class="button button-outline" [disabled]="busy()" (click)="retry(d.booking.id)">Tìm lại thợ phù hợp</button>
+            }
+          </section>
+        }
+      }
+      <hc-work-photos role="ADMIN" [order]="d.booking" />
+      @if (d.booking.workKind === 'SURVEY' || d.booking.workKind === 'REPAIR') {
+        <hc-quotes role="ADMIN" [order]="d.booking" />
+      }
+      @if (warranty(); as data) {
+        <hc-coverage [admin]="true" [data]="data" />
+        <a routerLink="/khieu-nai" class="text-link" [queryParams]="{order:d.booking.id}">Tra cứu khiếu nại của đơn →</a>
+      }
+
+      @if (d.booking.status === 'PENDING' || (d.booking.status === 'ASSIGNED' && d.suggestions.length)) {
         <h3>{{ d.booking.status === 'PENDING' ? 'Kỹ thuật viên phù hợp' : 'Đổi kỹ thuật viên' }}</h3>
         @if (d.booking.status === 'ASSIGNED') {
           <label>Lý do đổi người
@@ -115,41 +202,27 @@
         </ul>
       }
 
-      @if (d.booking.status === 'ASSIGNED') {
+      @if (d.booking.status === 'ASSIGNED' && !d.booking.cashRequested) {
         <div class="actions">
           <button type="button" class="button button-gold" [disabled]="busy()"
             (click)="advance(d.booking.id, 'IN_PROGRESS', 'Đơn đang được thực hiện.')">Bắt đầu thực hiện</button>
         </div>
       }
-      @if (d.booking.status === 'IN_PROGRESS') {
+      @if (d.booking.status === 'IN_PROGRESS' && d.payment.status === 'UNPAID' && d.booking.priceVnd) {
+        <p class="muted">Cần xác nhận thanh toán trước khi hoàn thành đơn.</p>
+      } @else if (d.booking.status === 'IN_PROGRESS') {
         <div class="actions">
           <button type="button" class="button button-gold" [disabled]="busy()"
-            (click)="advance(d.booking.id, 'COMPLETED', 'Đơn đã hoàn thành. Hãy ghi nhận tiền thu.')">Hoàn thành đơn</button>
+            (click)="advance(d.booking.id, 'COMPLETED', 'Đã hoàn thành đơn.')">Hoàn thành đơn</button>
         </div>
       }
 
-      @if (d.booking.status === 'COMPLETED') {
-        <h3>Thanh toán tại nhà</h3>
-        @if (d.payment.status === 'PAID') {
-          <p class="notice success">Đã thu {{ d.payment.amountVnd | currency:'VND':'symbol':'1.0-0' }}@if (d.payment.paidAt) { lúc {{ stamp(d.payment.paidAt) }} }.</p>
-        } @else {
-          <form (ngSubmit)="collect(d.booking.id)">
-            <label>Số tiền đã thu (₫)
-              <input type="number" name="collected" min="0" max="1000000000" step="1000" required
-                [ngModel]="collected()" (ngModelChange)="collected.set($event)">
-            </label>
-            <div class="actions">
-              <button type="submit" class="button button-gold" [disabled]="busy()">Ghi nhận đã thu</button>
-            </div>
-          </form>
-        }
-        @if (d.review) {
-          <h3>Đánh giá của khách</h3>
-          <p>{{ d.review.rating }}/5 sao@if (d.review.comment) { · “{{ d.review.comment }}” }</p>
-        }
+      @if (d.booking.status === 'COMPLETED' && d.review) {
+        <h3>Đánh giá của khách</h3>
+        <p>{{ d.review.rating }}/5 sao@if (d.review.comment) { · “{{ d.review.comment }}” }</p>
       }
 
-      @if (d.booking.status === 'PENDING' || d.booking.status === 'ASSIGNED') {
+      @if (d.payment.status !== 'PAID' && (d.booking.status === 'PENDING' || d.booking.status === 'ASSIGNED')) {
         <details class="cancel">
           <summary>Hủy đơn</summary>
           <label>Lý do hủy

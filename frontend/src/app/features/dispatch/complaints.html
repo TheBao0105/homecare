@@ -1,0 +1,87 @@
+<div class="section-heading">
+  <h1>Khiếu nại và bảo hành</h1>
+  <a class="text-link" routerLink="/dieu-phoi">Điều phối đơn →</a>
+</div>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (feedback()) { <p class="notice success" role="status">{{ feedback() }}</p> }
+<div class="admin-layout">
+  <section class="panel">
+    <div class="section-heading">
+      <h2>Phiếu hỗ trợ</h2><span class="muted">{{ page().total }} phiếu</span>
+    </div>
+    <div class="field-row">
+      <label>Trạng thái
+        <select [ngModel]="filter()" (ngModelChange)="filter.set($event); load(0)" [disabled]="busy()">
+          <option value="">Tất cả</option>
+          @for (key of keys; track key) { <option [value]="key">{{ labels[key] }}</option> }
+        </select>
+      </label>
+      <button class="button button-outline refresh" type="button" (click)="load(index())" [disabled]="busy()">Làm mới</button>
+    </div>
+    <ul class="items">
+      @for (item of page().items; track item.id) {
+        <li [class.chosen]="item.id === selected()?.ticket?.id">
+          <div>
+            <small>{{ labels[item.status] }} · {{ item.id.slice(0,8) }}</small>
+            <strong>{{ item.customerName }} · {{ categories[item.category] }}</strong>
+            <p>{{ item.serviceName }}</p><small>{{ stamp(item.createdMs) }}</small>
+          </div>
+          <button class="button button-outline" type="button" [disabled]="busy()" (click)="open(item)">Mở phiếu</button>
+        </li>
+      } @empty { <li>{{ loading() ? 'Đang tải…' : 'Không có phiếu phù hợp.' }}</li> }
+    </ul>
+    @if (page().total > 15) {
+      <div class="actions">
+        <button type="button" class="button button-outline" [disabled]="!index() || loading()" (click)="load(index()-1)">Trang trước</button>
+        <span>Trang {{ index()+1 }}</span>
+        <button type="button" class="button button-outline" [disabled]="(index()+1)*15 >= page().total || loading()" (click)="load(index()+1)">Trang sau</button>
+      </div>
+    }
+  </section>
+  <section class="panel" id="ticket-detail" aria-live="polite">
+    @if (selected(); as data) {
+      <h2>{{ data.ticket.customerName }}</h2>
+      <a class="text-link" routerLink="/dieu-phoi" [queryParams]="{order:data.ticket.bookingId}">{{ data.ticket.serviceName }} · Mở đơn →</a>
+      @if (coverage(); as w) { <hc-coverage [data]="w" [admin]="true" /> }
+      <hc-ticket [detail]="data" [admin]="true" />
+      @if (data.ticket.status !== 'CLOSED') {
+        <form class="care-block" (ngSubmit)="save()">
+          <label>Bước xử lý
+            <select name="next" [(ngModel)]="action" [disabled]="busy()">
+              @if (data.ticket.status === 'RESOLVED') {
+                <option value="CLOSED">Đóng phiếu</option>
+              } @else {
+                <option value="PROCESSING">{{ data.ticket.status === 'OPEN' ? 'Tiếp nhận và phản hồi' : 'Phản hồi khách hàng' }}</option>
+                @if (!data.ticket.decision) {
+                  <option value="APPROVED" [disabled]="!data.eligible">Duyệt làm lại miễn phí</option>
+                  <option value="REJECTED">Từ chối bảo hành</option>
+                }
+                @if (data.ticket.status === 'PROCESSING' && (data.ticket.decision !== 'APPROVED' || data.ticket.reworkStatus === 'CANCELLED')) {
+                  <option value="RESOLVED">Xác nhận đã giải quyết</option>
+                }
+              }
+            </select>
+          </label>
+          @if (!data.ticket.decision && data.ticket.status !== 'RESOLVED') {
+            <small>{{ data.eligible ? 'Phiếu được gửi trong hạn. Hãy đối chiếu hạng mục được bảo hành trước khi duyệt.'
+              : 'Đơn không có bảo hành hợp lệ tại ngày gửi. Có thể tiếp tục xử lý khiếu nại.' }}</small>
+          }
+          @if (data.ticket.decision === 'APPROVED' && data.ticket.status === 'PROCESSING') {
+            <small>{{ data.ticket.reworkStatus === 'CANCELLED' ? 'Lịch làm lại đã hủy. Hãy liên hệ khách và ghi kết quả xử lý.'
+              : data.ticket.reworkId ? 'Đang chờ kết quả ca làm lại.' : 'Chờ khách chọn lịch làm lại.' }}</small>
+          }
+          <label>Phản hồi khách hàng
+            <textarea name="reply" rows="4" placeholder="Ghi kết quả xử lý, phạm vi miễn phí hoặc lý do từ chối"
+              [(ngModel)]="reply" required [maxlength]="decision() ? 500 : 1000"></textarea>
+          </label>
+          <label>Ghi chú nội bộ (chỉ quản trị viên xem được)
+            <textarea name="internalNote" rows="2" maxlength="1000" [(ngModel)]="internalNote"></textarea>
+          </label>
+          <button class="button button-primary" type="submit" [disabled]="busy() || !reply.trim()">
+            {{ busy() ? 'Đang lưu…' : 'Lưu và thông báo cho khách' }}
+          </button>
+        </form>
+      }
+    } @else { <p class="muted">Chọn một phiếu để xem bằng chứng, thời hạn bảo hành và lịch sử phản hồi.</p> }
+  </section>
+</div>

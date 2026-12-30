@@ -1,0 +1,11 @@
+.quote { margin:.7rem 0; }
+.quote summary { cursor:pointer; font-weight:700; color:var(--navy); margin-bottom:.35rem; }
+.quote-row, .amount { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem; align-items:center; padding:.65rem 0; }
+.quote-row { border-bottom:1px solid var(--line); font-size:.9rem; }
+.quote-row > div:first-child { display:grid; min-width:0; flex:1 1 10rem; }
+.quote-row > span { font-size:.82rem; color:#8b4230; }
+.quote-row .actions { flex-basis:100%; }
+.amount { font-size:.93rem; font-variant-numeric:tabular-nums; }
+.active,.quote-row > .active { color:#116447; }
+small { display:block; margin-bottom:.5rem; }
+form { margin-top:1rem; }

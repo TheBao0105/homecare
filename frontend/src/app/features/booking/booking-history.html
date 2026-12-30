@@ -1,0 +1,12 @@
+<ol class="booking-history">
+  @for (event of events(); track event.seq) {
+    <li>
+      <strong>{{ action(event) }}</strong>
+      <span class="muted">{{ when(event.at) }} · {{ role(event) }}{{ showNames() ? ' ' + event.actorName : '' }}</span>
+      @if (event.technicianName && event.action !== 'STARTED' && event.action !== 'COMPLETED') {
+        <span>Kỹ thuật viên: {{ event.technicianName }}</span>
+      }
+      @if (event.reason) { <span>Lý do: {{ event.reason }}</span> }
+    </li>
+  }
+</ol>

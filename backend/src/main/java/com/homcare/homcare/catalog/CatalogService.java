@@ -17,14 +17,18 @@ public class CatalogService {
     public record Category(String code, String name) {}
     public record Area(String id, String name, boolean active) {}
     public record Offering(String id, String categoryCode, String name, String description,
-                           long priceVnd, int durationMinutes, boolean active, String unit, int revision) {}
+                           long priceVnd, int durationMinutes, boolean active, String unit, int revision,
+                           boolean requiresQuote, int repairMinutes, boolean requiresPhotos, boolean autoAssign,
+                           int warrantyDays, String warrantyScope) {}
 
     private static final RowMapper<Area> AREA = (rs, row) -> new Area(
             rs.getString("id"), rs.getString("name"), rs.getInt("active") == 1);
     private static final RowMapper<Offering> OFFERING = (rs, row) -> new Offering(
             rs.getString("id"), rs.getString("category_code"), rs.getString("name"),
             rs.getString("description"), rs.getLong("price_vnd"), rs.getInt("duration_minutes"),
-            rs.getInt("active") == 1, rs.getString("unit"), rs.getInt("revision"));
+            rs.getInt("active") == 1, rs.getString("unit"), rs.getInt("revision"),
+            rs.getBoolean("requires_quote"), rs.getInt("repair_minutes"), rs.getBoolean("requires_photos"),
+            rs.getBoolean("auto_assign"), rs.getInt("warranty_days"), rs.getString("warranty_scope"));
 
     private final JdbcClient jdbc;
 
@@ -67,7 +71,8 @@ public class CatalogService {
         String term = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
                 .replace("[", "![") + "%";
         return jdbc.sql("""
-                SELECT id, category_code, name, description, price_vnd, duration_minutes, active, unit, revision
+                SELECT id, category_code, name, description, price_vnd, duration_minutes, active, unit, revision,
+                       requires_quote, repair_minutes, requires_photos, auto_assign, warranty_days, warranty_scope
                 FROM hc_services
                 WHERE (:includeInactive = 1 OR active = 1)
                   AND (:category = '' OR category_code = :category)
@@ -82,7 +87,8 @@ public class CatalogService {
 
     private Offering offering(UUID id, boolean activeOnly) {
         return jdbc.sql("""
-                SELECT id, category_code, name, description, price_vnd, duration_minutes, active, unit, revision
+                SELECT id, category_code, name, description, price_vnd, duration_minutes, active, unit, revision,
+                       requires_quote, repair_minutes, requires_photos, auto_assign, warranty_days, warranty_scope
                 FROM hc_services WHERE id = :id AND (:activeOnly = 0 OR active = 1)
                 """).param("activeOnly", activeOnly ? 1 : 0).param("id", id.toString()).query(OFFERING).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dịch vụ hiện không nhận đặt."));
@@ -122,6 +128,22 @@ public class CatalogService {
             if (id != null) offering(id, false);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Dịch vụ đã thay đổi. Hãy mở lại trước khi sửa.");
         }
+        // Old clients may omit the new policy fields. Preserve them on an existing service.
+        jdbc.sql("""
+                UPDATE hc_services SET requires_quote=COALESCE(:quote,requires_quote),
+                    repair_minutes=COALESCE(:repair,repair_minutes), requires_photos=COALESCE(:photos,requires_photos),
+                    auto_assign=1, warranty_days=COALESCE(:days,warranty_days),
+                    warranty_scope=COALESCE(:scope,warranty_scope) WHERE id=:id
+                """).param("quote", flag(input.requiresQuote()), java.sql.Types.SMALLINT)
+                .param("repair", input.repairMinutes(), java.sql.Types.INTEGER)
+                .param("photos", flag(input.requiresPhotos()), java.sql.Types.SMALLINT)
+                .param("days", input.warrantyDays(), java.sql.Types.INTEGER)
+                .param("scope", input.warrantyScope() == null ? null : input.warrantyScope().strip(), java.sql.Types.NVARCHAR)
+                .param("id", key).update();
         return offering(UUID.fromString(key), false);
+    }
+
+    private static Integer flag(Boolean value) {
+        return value == null ? null : (value ? 1 : 0);
     }
 }

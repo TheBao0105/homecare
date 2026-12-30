@@ -1,6 +1,7 @@
 package com.homcare.homcare.booking;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import com.homcare.homcare.booking.BookingStore.Booking;
@@ -17,15 +18,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class CustomerBookingService {
     record CreateRequest(@NotNull UUID serviceId, @NotNull UUID addressId, @NotNull @Min(0) Integer revision,
-                         @NotNull LocalDateTime startsAt, @Size(max = 500) String note) {}
+                         @NotNull LocalDateTime startsAt, @Size(max = 500) String note,
+                         @Size(max = 5) List<@NotNull UUID> attachmentIds) {}
+
+    record RescheduleRequest(@NotNull LocalDateTime startsAt, @NotNull @Min(0) Integer expectedRevision,
+                             @Size(max = 500) String reason) {}
 
     record CancelRequest(@Size(max = 500) String reason) {}
 
     private final BookingSelectionService selections;
     private final BookingStore store;
     private final BookingPolicy policy;
+    private final AvailabilityService availability;
+    private final AutoAssignment assignment;
+    private final PhotoService photos;
 
-    CustomerBookingService(BookingSelectionService selections, BookingStore store, BookingPolicy policy) {
+    CustomerBookingService(BookingSelectionService selections, BookingStore store, BookingPolicy policy,
+                           AvailabilityService availability, AutoAssignment assignment, PhotoService photos) {
+        this.availability = availability;
+        this.assignment = assignment;
+        this.photos = photos;
         this.selections = selections;
         this.store = store;
         this.policy = policy;
@@ -33,23 +45,63 @@ class CustomerBookingService {
 
     @Transactional
     public Detail create(Actor customer, CreateRequest request) {
-        // TV1 kiểm tra lại dịch vụ còn nhận đặt, đúng phiên bản giá và địa chỉ thuộc khách, nằm trong vùng phục vụ.
+        availability.lockAddress(customer.id(), request.addressId().toString());
         var handoff = selections.verify(customer.id(), new BookingSelectionService.Selection(
                 request.serviceId(), request.addressId(), request.revision()));
         var service = handoff.service();
         var address = handoff.address();
         LocalDateTime start = request.startsAt();
-        LocalDateTime end = policy.checkRequestedSlot(start, service.durationMinutes());
-        if (store.customerHasOverlap(customer.id(), address.id(), start, end)) {
-            throw BookingStore.conflict("DUPLICATE_BOOKING",
-                    "Bạn đã có lịch hẹn trùng khung giờ tại địa chỉ này.");
-        }
+        LocalDateTime end = availability.verify(customer.id(), address.id(), service.durationMinutes(), start, null);
         String note = request.note() == null ? "" : request.note().strip();
-        String id = store.insert(new BookingStore.NewBooking(customer.id(), service.id(), service.name(),
+        String id = assignment.create(new BookingStore.NewBooking(customer.id(), service.id(), service.name(),
                 service.categoryCode(), service.unit(), service.priceVnd(), service.durationMinutes(),
                 address.id(), address.label(), address.streetAddress(), address.areaId(), address.areaName(),
-                start, end, note), customer);
-        return detail(store.require(id, b -> true));
+                start, end, note, service.requiresQuote() ? "SURVEY" : "STANDARD",
+                service.repairMinutes(), service.requiresPhotos()), customer);
+        photos.attach(customer.id(), request.attachmentIds(), id, null);
+        return detail(customer, id);
+    }
+
+    @Transactional
+    public void requestCash(String customerId, String id) {
+        var booking = store.lockCurrent(id, b -> b.ownedBy(customerId));
+        if (booking.status() == BookingStatus.CANCELLED || !"UNPAID".equals(booking.paymentStatus())
+                || booking.priceVnd() <= 0) {
+            throw BookingStore.conflict("NOT_PAYABLE", "Đơn này không còn khoản cần thanh toán.");
+        }
+        if (!booking.cashRequested()) store.requestCash(booking);
+    }
+
+    @Transactional
+    public Detail reschedule(Actor customer, String id, RescheduleRequest request) {
+        var original = store.require(id, b -> b.ownedBy(customer.id()));
+        availability.lockAddress(customer.id(), original.addressId());
+        var b = store.lock(id, existing -> existing.ownedBy(customer.id()));
+        // lock() increments the persisted revision once. Compare against what the customer saw.
+        if (b.revision() - 1 != request.expectedRevision()) {
+            throw BookingStore.conflict("STALE_BOOKING", "Đơn đã thay đổi. Vui lòng xem lại trước khi đổi giờ.");
+        }
+        availability.requireChangeable(b);
+        if (request.startsAt().equals(b.startsAt())) {
+            throw BookingStore.conflict("SAME_SLOT", "Hãy chọn giờ khác với giờ hẹn hiện tại.");
+        }
+        var end = availability.verify(customer.id(), b.addressId(), b.durationMinutes(), request.startsAt(), b);
+        var updated = store.reschedule(b, request.startsAt(), end, request.reason());
+        if (updated.status() == BookingStatus.PENDING) assignment.reservePending(updated, customer);
+        return detail(customer, id);
+    }
+
+    /** A follow-up uses the original address and trade, never a price or service supplied by the customer. */
+    String followUp(Actor customer, Booking original, LocalDateTime start, String kind, long price, String note) {
+        boolean repair = "REPAIR".equals(kind);
+        int minutes = repair ? original.repairMinutes() : original.durationMinutes();
+        availability.lockAddress(customer.id(), original.addressId());
+        var end = availability.verify(customer.id(), original.addressId(), minutes, start, null);
+        String name = (repair ? "Sửa chữa · " : "Bảo hành · ") + original.serviceName();
+        return assignment.create(new BookingStore.NewBooking(customer.id(), original.serviceId(),
+                name.substring(0, Math.min(120, name.length())), original.categoryCode(), original.unit(), price,
+                minutes, original.addressId(), original.addressLabel(), original.streetAddress(),
+                original.areaId(), original.areaName(), start, end, note, kind, minutes, original.requiresPhotos()), customer);
     }
 
     @Transactional(readOnly = true)
@@ -59,28 +111,19 @@ class CustomerBookingService {
 
     @Transactional(readOnly = true)
     public Detail detail(Actor customer, String id) {
-        return detail(store.require(id, b -> b.ownedBy(customer.id())));
+        return store.detail(store.require(id, b -> b.ownedBy(customer.id())));
     }
 
     @Transactional
     public Detail cancel(Actor customer, String id, CancelRequest request) {
         Booking booking = store.lock(id, b -> b.ownedBy(customer.id()));
-        if (!booking.status().open() || booking.status() == BookingStatus.IN_PROGRESS) {
-            throw BookingStore.conflict("INVALID_TRANSITION", "Đơn đang ở trạng thái "
-                    + BookingStore.label(booking.status()) + " nên không thể hủy.");
-        }
+        booking.requireCancellable();
         if (!policy.customerMayCancel(booking.status(), booking.startsAt())) {
             throw BookingStore.conflict("CANCEL_TOO_LATE", policy.cancelRuleText());
         }
         String reason = request == null || request.reason() == null || request.reason().isBlank()
                 ? "Khách hàng hủy đơn" : request.reason().strip();
-        store.releaseCalendar(booking.id());
-        store.transition(booking, BookingStatus.CANCELLED, "CANCELLED", customer, null, reason);
-        return detail(store.require(id, b -> true));
-    }
-
-    private Detail detail(Booking booking) {
-        return new Detail(booking, store.history(booking.id()),
-                policy.customerMayCancel(booking.status(), booking.startsAt()));
+        store.transition(booking, BookingStatus.CANCELLED, customer, null, reason);
+        return detail(customer, id);
     }
 }

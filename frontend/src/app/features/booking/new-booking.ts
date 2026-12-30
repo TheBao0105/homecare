@@ -1,143 +1,112 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { combineLatest, distinctUntilChanged, map } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { PhotoPicker } from './photo-picker';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Address, HomeCareApi, Offering, message } from '../../core/api';
-import { ServiceFacts } from '../catalog/catalog';
-import { BookingDetail, BookingRequest, BookingRules, changedService } from './booking-shared';
-
-const ZONE = 'Asia/Ho_Chi_Minh';
-
-/** Ngày và giờ hiện tại tại Việt Nam dạng "YYYY-MM-DD" và số phút trong ngày. */
-function vietnamNow(now = new Date()) {
-  const day = now.toLocaleDateString('sv-SE', { timeZone: ZONE });
-  const [h, m] = now.toLocaleTimeString('en-GB', { timeZone: ZONE, hour12: false }).split(':').map(Number);
-  return { day, minutes: (h % 24) * 60 + m };
-}
-
-function addDays(day: string, days: number) {
-  const date = new Date(day + 'T00:00:00Z');
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+import { addDays, timeOf, todayVN } from '../../core/booking';
+import { AddressForm } from '../account/address-form';
+import { ServiceFacts } from '../catalog/service-facts';
+import { AvailableDay, BookingDetail, BookingRequest, BookingRules, changedService } from './booking-shared';
 
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const toTime = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
-/**
- * Màn hình chọn giờ của TV2. Trang /dat-lich/:id của TV1 chuyển tới đây kèm serviceId, addressId và revision
- * sau khi khách xác nhận địa chỉ (biến HOMECARE_BOOKING_PATH).
- */
 @Component({
-  imports: [FormsModule, RouterLink, ServiceFacts],
-  template: `
-    <a class="text-link" routerLink="/dich-vu">← Danh mục dịch vụ</a>
-    <section class="panel detail">
-      <h1>Chọn ngày giờ</h1>
-      @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
-      @if (offer(); as service) {
-        @if (address(); as place) {
-          <h2>{{ service.name }}</h2>
-          <hc-service-facts [offer]="service" />
-          @if (priceUpdated()) {
-            <p class="notice" role="status">Giá hoặc thời lượng vừa được cập nhật. Vui lòng xem lại trước khi gửi.</p>
-          }
-          <p><strong>Địa chỉ:</strong> {{ place.label }} · {{ place.streetAddress }} · {{ place.areaName }}</p>
-          <form (ngSubmit)="submit()">
-            <div class="field-row">
-              <label>Ngày hẹn
-                <input type="date" name="date" required [min]="minDate()" [max]="maxDate()"
-                       [ngModel]="date()" (ngModelChange)="pickDate($event)">
-              </label>
-              <label>Giờ bắt đầu
-                <select name="time" required [(ngModel)]="time" [disabled]="!slots().length">
-                  @for (t of slots(); track t) { <option [value]="t">{{ t }}</option> }
-                </select>
-              </label>
-            </div>
-            @if (date() && !slots().length) {
-              <p class="notice">Ngày này không còn khung giờ nhận đặt. Vui lòng chọn ngày khác.</p>
-            }
-            @if (rules(); as r) {
-              <p class="muted">
-                @if (time) { Dự kiến hoàn thành lúc {{ ends() }}. }
-                Nhận đặt trong khung {{ r.openTime.slice(0, 5) }}–{{ r.closeTime.slice(0, 5) }},
-                trước giờ hẹn ít nhất {{ hours(r.leadMinutes) }}.
-              </p>
-            }
-            <label>Ghi chú cho kỹ thuật viên <small>Không bắt buộc, tối đa 500 ký tự</small>
-              <textarea name="note" rows="3" maxlength="500" [(ngModel)]="note"
-                        placeholder="Ví dụ: máy lạnh phòng ngủ tầng 2, gọi trước khi đến"></textarea>
-            </label>
-            <div class="actions">
-              <button class="button button-gold" type="submit" [disabled]="busy() || !time">
-                {{ busy() ? 'Đang gửi…' : 'Gửi yêu cầu đặt lịch' }}
-              </button>
-              <a class="button button-outline" [routerLink]="['/dat-lich', service.id]"
-                 [queryParams]="{ address: place.id }">Đổi địa chỉ</a>
-            </div>
-          </form>
-        }
-      } @else if (!error()) {
-        <p class="notice" role="status">Đang tải dịch vụ và địa chỉ…</p>
-      }
-    </section>
-  `,
+  imports: [FormsModule, RouterLink, ServiceFacts, PhotoPicker, AddressForm],
+  templateUrl: './new-booking.html',
+  styleUrl: './new-booking.css',
 })
 export class NewBookingPage {
   private readonly api = inject(HomeCareApi);
   private readonly router = inject(Router);
   readonly offer = signal<Offering | null>(null);
+  readonly addresses = signal<Address[]>([]);
+  readonly addingAddress = signal(false);
   readonly address = signal<Address | null>(null);
+  readonly createdId = signal('');
+  private version = 0;
   readonly rules = signal<BookingRules | null>(null);
   readonly error = signal('');
   readonly busy = signal(false);
   readonly priceUpdated = signal(false);
   readonly date = signal('');
-  readonly now = signal(vietnamNow());
+  readonly images = viewChild(PhotoPicker);
+  readonly slots = signal<string[]>([]);
+  readonly loadingSlots = signal(false);
+  readonly slotError = signal('');
+  private sequence = 0;
   time = '';
   note = '';
 
-  readonly minDate = computed(() => this.now().day);
-  readonly maxDate = computed(() => addDays(this.now().day, this.rules()?.horizonDays ?? 60));
-
-  readonly slots = computed(() => this.slotsFor(this.date()));
-
-  /** Các giờ bắt đầu hợp lệ: trong giờ phục vụ, đủ thời lượng và cách hiện tại ít nhất leadMinutes. */
-  slotsFor(day: string): string[] {
-    const rules = this.rules();
-    const service = this.offer();
-    if (!rules || !service || !day || day < this.minDate() || day > this.maxDate()) return [];
-    const { day: today, minutes } = this.now();
-    const earliest = day === today ? minutes + rules.leadMinutes
-      : day === addDays(today, 1) ? minutes + rules.leadMinutes - 1440 : 0;
-    const result: string[] = [];
-    for (let t = toMinutes(rules.openTime); t + service.durationMinutes <= toMinutes(rules.closeTime); t += rules.slotMinutes) {
-      if (t >= earliest) result.push(toTime(t));
-    }
-    return result;
-  }
+  readonly minDate = signal(todayVN());
+  readonly maxDate = computed(() => addDays(this.minDate(), this.rules()?.horizonDays ?? 60));
 
   constructor() {
-    const query = inject(ActivatedRoute).snapshot.queryParamMap;
-    const serviceId = query.get('serviceId');
-    const addressId = query.get('addressId');
-    const revision = Number(query.get('revision'));
-    if (!serviceId || !addressId) {
-      this.error.set('Vui lòng chọn dịch vụ và địa chỉ trước khi chọn giờ.');
-      return;
-    }
-    void this.load(serviceId, addressId, revision);
+    const route = inject(ActivatedRoute);
+    inject(DestroyRef).onDestroy(() => { this.version++; this.sequence++; });
+    // Both the catalog and legacy booking links open this form.
+    combineLatest([route.paramMap, route.queryParamMap]).pipe(
+      map(() => route.snapshot),
+      distinctUntilChanged(),
+      takeUntilDestroyed(),
+    ).subscribe(snapshot => {
+      const query = snapshot.queryParamMap;
+      void this.load(snapshot.paramMap.get('id') ?? query.get('serviceId'),
+        query.get('address') ?? query.get('addressId'), query.get('revision'));
+    });
+  }
+
+  addressSaved(address: Address) {
+    this.addingAddress.set(false);
+    this.error.set('');
+    this.addresses.update(list => [...list, address]);
+    this.address.set(address);
+    void this.pickDate(this.date() || todayVN(), this.date() ? 0 : 2);
+  }
+
+  chooseAddress(id: string) {
+    if (this.busy()) return;
+    this.address.set(this.addresses().find(a => a.id === id && a.serviceable) ?? null);
+    void this.pickDate(this.date() || todayVN());
   }
 
   hours(minutes: number) {
     return minutes % 60 === 0 ? `${minutes / 60} giờ` : `${minutes} phút`;
   }
 
-  pickDate(day: string) {
+  async pickDate(day: string, lookAhead = 0) {
+    const version = ++this.sequence;
+    this.minDate.set(todayVN());
     this.date.set(day);
-    this.now.set(vietnamNow());
-    if (!this.slots().includes(this.time)) this.time = this.slots()[0] ?? '';
+    this.slots.set([]);
+    this.time = '';
+    this.slotError.set('');
+    this.loadingSlots.set(false);
+    const service = this.offer();
+    const place = this.address();
+    if (!service || !place || !day || day < this.minDate() || day > this.maxDate()) return;
+    this.loadingSlots.set(true);
+    try {
+      const params = new URLSearchParams({ serviceId: service.id, addressId: place.id, date: day });
+      const result = await this.api.get<AvailableDay>('/bookings/availability?' + params);
+      if (version !== this.sequence) return;
+      if (!result.slots.length && lookAhead > 0 && day < this.maxDate()) {
+        return void this.pickDate(addDays(day, 1), lookAhead - 1);
+      }
+      this.slots.set(result.slots.map(t => timeOf(t.startsAt)));
+    } catch (e) {
+      if (version === this.sequence) this.slotError.set(message(e, 'Không kiểm tra được lịch làm việc.'));
+    } finally {
+      if (version === this.sequence) this.loadingSlots.set(false);
+    }
+  }
+
+  get timeAvailable() {
+    return this.slots().includes(this.time);
   }
 
   ends() {
@@ -145,53 +114,78 @@ export class NewBookingPage {
     return service && this.time ? toTime(toMinutes(this.time) + service.durationMinutes) : '';
   }
 
-  private async load(serviceId: string, addressId: string, revision: number) {
+  private async load(serviceId: string | null, addressId: string | null, revision: string | null) {
+    const version = ++this.version;
+    this.sequence++;
+    this.offer.set(null);
+    this.address.set(null);
+    this.addresses.set([]);
+    this.addingAddress.set(false);
+    this.busy.set(false);
+    this.error.set('');
+    this.createdId.set('');
+    this.note = '';
+    this.time = '';
+    this.slots.set([]);
+    this.date.set('');
+    if (!serviceId) {
+      this.error.set('Vui lòng chọn dịch vụ trước khi đặt lịch.');
+      return;
+    }
     try {
       const [offer, addresses, rules] = await Promise.all([
         this.api.get<Offering>('/services/' + serviceId),
         this.api.get<Address[]>('/account/addresses'),
         this.api.get<BookingRules>('/bookings/rules'),
       ]);
-      const address = addresses.find(a => a.id === addressId);
-      if (!address || !address.serviceable) {
-        this.error.set('Địa chỉ không còn trong sổ địa chỉ hoặc chưa được phục vụ. Vui lòng chọn lại địa chỉ.');
-        return;
-      }
+      if (version !== this.version) return;
+      const available = addresses.filter(a => a.serviceable);
+      const selected = available.find(a => a.id === addressId);
       this.rules.set(rules);
-      this.address.set(address);
+      this.addresses.set(addresses);
+      this.address.set(selected ?? available[0] ?? null);
       this.offer.set(offer);
-      this.priceUpdated.set(Number.isFinite(revision) && offer.revision !== revision);
-      // Mở sẵn ngày gần nhất còn khung giờ trống.
-      const days = [0, 1, 2].map(n => addDays(this.minDate(), n));
-      this.pickDate(days.find(day => this.slotsFor(day).length > 0) ?? this.minDate());
+      this.priceUpdated.set(revision !== null && offer.revision !== Number(revision));
+      if (addressId && !selected && available.length) {
+        this.error.set('Địa chỉ vừa chọn không còn khả dụng. Vui lòng kiểm tra lại địa chỉ bên dưới.');
+      }
+      if (this.address()) void this.pickDate(todayVN(), 2);
     } catch (error) {
-      this.error.set(message(error, 'Không tải được dịch vụ. Dịch vụ có thể đã ngừng nhận đặt.'));
+      if (version === this.version) this.error.set(message(error, 'Không tải được thông tin đặt lịch.'));
     }
   }
 
   async submit() {
     const service = this.offer();
     const address = this.address();
-    if (!service || !address || !this.time || this.busy()) return;
+    const version = this.version;
+    if (this.createdId() || this.addingAddress() || !service || !address?.serviceable || !this.timeAvailable || this.busy()
+        || this.loadingSlots() || this.images()?.ready() === false) return;
     this.busy.set(true);
     this.error.set('');
     const request: BookingRequest = {
       serviceId: service.id, addressId: address.id, revision: service.revision,
-      startsAt: `${this.date()}T${this.time}:00`, note: this.note.trim(),
+      startsAt: `${this.date()}T${this.time}:00`, note: this.note.trim(), attachmentIds: this.images()?.ids() ?? [],
     };
     try {
       const created = await this.api.mutate<BookingDetail>('POST', '/bookings', request);
-      await this.router.navigate(['/lich-hen', created.booking.id], { queryParams: { moi: 1 } });
+      if (version !== this.version) return;
+      const booking = created.booking;
+      this.createdId.set(booking.id);
+      await this.router.navigate(booking.priceVnd > 0
+        ? ['/don-cua-toi', booking.id, 'thanh-toan'] : ['/lich-hen', booking.id],
+        { queryParams: { moi: 1 }, replaceUrl: true });
     } catch (error) {
+      if (version !== this.version || this.createdId()) return;
       const updated = changedService(error);
       if (updated) {
         this.offer.set(updated);
         this.priceUpdated.set(true);
-        this.pickDate(this.date());
       }
+      if (error instanceof HttpErrorResponse && error.status === 409) void this.pickDate(this.date());
       this.error.set(message(error, 'Không gửi được yêu cầu đặt lịch.'));
     } finally {
-      this.busy.set(false);
+      if (version === this.version) this.busy.set(false);
     }
   }
 }

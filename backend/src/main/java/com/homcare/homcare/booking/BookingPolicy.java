@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Quy tắc thời gian của đơn. Giá trị mặc định nằm trong booking.properties. */
+/** Quy tắc thời gian của đơn theo giờ Việt Nam. */
 @Component
 public class BookingPolicy {
     public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -20,25 +20,22 @@ public class BookingPolicy {
     private final LocalTime closeTime;
     private final int slotMinutes;
     private final int cancelCutoffMinutes;
-    private final int startEarlyMinutes;
 
-    BookingPolicy(@Value("${homecare.booking.lead-minutes:120}") int leadMinutes,
-                  @Value("${homecare.booking.horizon-days:60}") int horizonDays,
-                  @Value("${homecare.booking.open-time:07:00}") String openTime,
-                  @Value("${homecare.booking.close-time:21:00}") String closeTime,
-                  @Value("${homecare.booking.slot-minutes:15}") int slotMinutes,
-                  @Value("${homecare.booking.cancel-cutoff-minutes:120}") int cancelCutoffMinutes,
-                  @Value("${homecare.booking.start-early-minutes:60}") int startEarlyMinutes) {
+    BookingPolicy(@Value("${homecare.booking.lead-minutes}") int leadMinutes,
+                  @Value("${homecare.booking.horizon-days}") int horizonDays,
+                  @Value("${homecare.booking.open-time}") String openTime,
+                  @Value("${homecare.booking.close-time}") String closeTime,
+                  @Value("${homecare.booking.slot-minutes}") int slotMinutes,
+                  @Value("${homecare.booking.cancel-cutoff-minutes}") int cancelCutoffMinutes) {
         this.openTime = LocalTime.parse(openTime.strip());
         this.closeTime = LocalTime.parse(closeTime.strip());
-        if (slotMinutes <= 0 || 60 % slotMinutes != 0 || !this.openTime.isBefore(this.closeTime)) {
+        if (leadMinutes < 0 || slotMinutes <= 0 || 60 % slotMinutes != 0 || !this.openTime.isBefore(this.closeTime)) {
             throw new IllegalArgumentException("Cấu hình giờ đặt lịch không hợp lệ.");
         }
         this.leadMinutes = leadMinutes;
         this.horizonDays = horizonDays;
         this.slotMinutes = slotMinutes;
         this.cancelCutoffMinutes = cancelCutoffMinutes;
-        this.startEarlyMinutes = startEarlyMinutes;
     }
 
     public record Rules(int leadMinutes, int horizonDays, LocalTime openTime, LocalTime closeTime,
@@ -58,7 +55,10 @@ public class BookingPolicy {
             throw invalid("Giờ hẹn phải chọn theo bước " + slotMinutes + " phút.");
         }
         LocalDateTime now = now();
-        if (start.isBefore(now.plusMinutes(leadMinutes))) {
+        if (start.isBefore(now)) {
+            throw invalid("Giờ hẹn đã qua. Vui lòng chọn giờ khác.");
+        }
+        if (leadMinutes > 0 && start.isBefore(now.plusMinutes(leadMinutes))) {
             throw invalid("Vui lòng đặt lịch trước giờ hẹn ít nhất " + describe(leadMinutes) + ".");
         }
         if (start.toLocalDate().isAfter(now.toLocalDate().plusDays(horizonDays))) {
@@ -81,15 +81,7 @@ public class BookingPolicy {
                 + ". Vui lòng liên hệ HomeCare để được hỗ trợ.";
     }
 
-    public boolean technicianMayStart(LocalDateTime start) {
-        return !now().isBefore(start.minusMinutes(startEarlyMinutes));
-    }
-
-    public int startEarlyMinutes() {
-        return startEarlyMinutes;
-    }
-
-    static String describe(int minutes) {
+    private static String describe(int minutes) {
         if (minutes % 60 == 0) return minutes / 60 + " giờ";
         return minutes + " phút";
     }

@@ -1621,9 +1621,87 @@
         }
       }
     },
+    "/bookings/{id}/cash-request": {
+      "post": {
+        "summary": "Gửi yêu cầu thanh toán tiền mặt",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Chỉ CUSTOMER sở hữu đơn có phí, chưa hủy và chưa thanh toán. Gửi lại không tạo thông báo trùng.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã tiếp nhận yêu cầu, đơn vẫn chưa thanh toán"
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
+    "/technician/jobs/{id}/payment": {
+      "post": {
+        "summary": "Xác nhận đã nhận tiền mặt theo giá đơn",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Chỉ TECHNICIAN được phân công khi khách đã gửi yêu cầu tiền mặt và đơn còn cần thanh toán.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-XSRF-TOKEN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Giá trị cookie XSRF-TOKEN sau GET /auth/csrf."
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mã đơn"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã ghi nhận thanh toán"
+          },
+          "default": {
+            "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
+          }
+        }
+      }
+    },
     "/admin/dispatch/bookings/{id}/payment": {
       "post": {
-        "summary": "Ghi nhận đã thu tiền tại nhà (PAID), một lần và chỉ khi đơn đã hoàn thành",
+        "summary": "Ghi nhận đã thu tiền tại nhà (PAID), một lần sau khi khách yêu cầu thanh toán tiền mặt",
         "security": [
           {
             "session": []
@@ -1651,7 +1729,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -1660,7 +1738,7 @@
                   "amountVnd": {
                     "type": "integer",
                     "format": "int64",
-                    "minimum": 0,
+                    "minimum": 1,
                     "maximum": 1000000000,
                     "description": "Bỏ trống để dùng giá của đơn"
                   }
@@ -1737,6 +1815,14 @@
     "/account/orders": {
       "get": {
         "summary": "Đơn của khách hàng đang đăng nhập",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bookingId",
+            "schema": { "type": "string" },
+            "description": "Lọc theo mã đơn để kiểm tra thanh toán. Trả về danh sách rỗng nếu không có đơn của khách khớp mã."
+          }
+        ],
         "security": [
           {
             "session": []
@@ -1760,6 +1846,80 @@
           "default": {
             "description": "401 cần đăng nhập, 403 sai quyền hoặc CSRF, 404 không tìm thấy, 400 dữ liệu sai, 409 xung đột. Lỗi nghiệp vụ dùng ProblemDetail."
           }
+        }
+      }
+    },
+    "/account/orders/{id}/sepay": {
+      "post": {
+        "summary": "Tạo hoặc lấy lại mã thanh toán SePay cho đơn có phí chưa thanh toán và chưa hủy của khách",
+        "description": "Backend quyết định chế độ. TEST dùng mã và số tiền để mô phỏng trong SePay. Chỉ LIVE trả về URL VietQR.",
+        "security": [{ "session": [] }],
+        "parameters": [
+          { "in": "header", "name": "X-XSRF-TOKEN", "required": true, "schema": { "type": "string" } },
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thông tin thanh toán do máy chủ xác định",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookingId": { "type": "string" },
+                    "mode": { "type": "string", "enum": ["TEST", "LIVE"] },
+                    "bank": { "type": "string" },
+                    "account": { "type": "string" },
+                    "amountVnd": { "type": "integer", "format": "int64" },
+                    "content": { "type": "string" },
+                    "qrUrl": { "type": "string", "format": "uri", "nullable": true, "description": "Luôn null trong TEST." }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "SePay đang tắt hoặc không tìm thấy đơn của khách" },
+          "409": { "description": "Đơn không đủ điều kiện thanh toán hoặc cần tạo mã lại" }
+        }
+      }
+    },
+    "/sepay/webhook": {
+      "post": {
+        "summary": "Nhận thông báo tiền vào của SePay",
+        "description": "Chỉ chấp nhận HMAC của webhook thuộc chế độ đang chạy. Không dùng chung khóa giữa TEST và LIVE.",
+        "security": [{ "sePayHmac": [] }],
+        "parameters": [
+          { "in": "header", "name": "X-SePay-Timestamp", "required": true, "schema": { "type": "string", "pattern": "^[0-9]{10}$" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id", "gateway", "accountNumber", "code", "transferType", "transferAmount"],
+                "properties": {
+                  "id": { "type": "integer", "format": "int64", "minimum": 1 },
+                  "gateway": { "type": "string" },
+                  "accountNumber": { "type": "string" },
+                  "subAccount": { "type": "string", "nullable": true },
+                  "code": { "type": "string", "pattern": "^HC[0-9]{12}$" },
+                  "transferType": { "type": "string", "enum": ["in"] },
+                  "transferAmount": { "type": "integer", "format": "int64", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã ghi nhận hoặc giao dịch được gửi lại",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean", "enum": [true] } } } } }
+          },
+          "400": { "description": "Giao dịch không hợp lệ" },
+          "401": { "description": "Sai chữ ký hoặc thời gian ký" },
+          "404": { "description": "SePay đang tắt hoặc mã thanh toán không tồn tại" },
+          "409": { "description": "Số tiền, trạng thái đơn hoặc mã giao dịch xung đột" }
         }
       }
     },
@@ -1830,6 +1990,12 @@
   },
   "components": {
     "securitySchemes": {
+      "sePayHmac": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-SePay-Signature",
+        "description": "sha256=<hex HMAC-SHA256 của timestamp + '.' + JSON gốc>, lệch tối đa 300 giây."
+      },
       "session": {
         "type": "apiKey",
         "in": "cookie",
@@ -2145,6 +2311,8 @@
         "properties": {
           "skills": {
             "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
             "items": {
               "type": "string",
               "format": "uuid"
@@ -2244,6 +2412,13 @@
           "accepting": {
             "type": "boolean"
           },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceName": {
+            "type": "string"
+          },
           "revision": {
             "type": "integer"
           }
@@ -2281,7 +2456,8 @@
         "required": [
           "email",
           "password",
-          "fullName"
+          "fullName",
+          "rules"
         ]
       },
       "UpdateTechnician": {
@@ -2367,7 +2543,8 @@
         "type": "string",
         "enum": [
           "UNPAID",
-          "PAID"
+          "PAID",
+          "FREE"
         ]
       },
       "Booking": {
@@ -2425,6 +2602,10 @@
           "priceVnd": {
             "type": "integer",
             "format": "int64"
+          },
+          "cashRequested": {
+            "type": "boolean",
+            "description": "Khách đã gửi yêu cầu tiền mặt đang chờ xác nhận."
           },
           "paymentStatus": {
             "$ref": "#/components/schemas/PaymentStatus"
@@ -2501,6 +2682,15 @@
             "properties": {
               "status": {
                 "$ref": "#/components/schemas/PaymentStatus"
+              },
+              "method": {
+                "type": "string",
+                "enum": ["CASH", "SEPAY", null],
+                "nullable": true
+              },
+              "sePayMode": {
+                "type": "string", "nullable": true, "enum": ["TEST", "LIVE", null],
+                "description": "Chế độ khi ghi nhận giao dịch. Để trống khi không có giao dịch SePay hoặc chưa xác định."
               },
               "amountVnd": {
                 "type": "integer",
@@ -2582,8 +2772,26 @@
             "type": "integer",
             "format": "int64"
           },
+          "cashRequested": {
+            "type": "boolean",
+            "description": "Khách đã gửi yêu cầu tiền mặt đang chờ xác nhận."
+          },
           "paymentStatus": {
             "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "receipt": {
+            "type": "object",
+            "nullable": true,
+            "description": "Biên nhận của đơn đã thanh toán. Số tiền thực thu có thể khác giá đơn.",
+            "properties": {
+              "amountVnd": { "type": "integer", "format": "int64" },
+              "paidAt": { "type": "string", "nullable": true, "description": "Giờ Việt Nam, ISO 8601 không kèm múi giờ" },
+              "method": { "type": "string", "enum": ["CASH", "SEPAY"] },
+              "sePayMode": {
+                "type": "string", "nullable": true, "enum": ["TEST", "LIVE", null],
+                "description": "Chế độ khi ghi nhận giao dịch. Để trống với tiền mặt hoặc biên nhận SePay cũ chưa xác định."
+              }
+            }
           },
           "review": {
             "allOf": [
@@ -2592,6 +2800,19 @@
               }
             ],
             "nullable": true
+          },
+          "canPaySePay": {
+            "type": "boolean",
+            "description": "SePay đã bật và đơn còn phí phải trả, kể cả trước khi hoàn thành."
+          },
+          "sePayMode": {
+            "type": "string",
+            "enum": ["TEST", "LIVE"],
+            "description": "Chế độ thanh toán của backend. Giao dịch SePay trong TEST chỉ là mô phỏng."
+          },
+          "canCancel": {
+            "type": "boolean",
+            "description": "Đơn còn trong thời hạn được hủy và chưa ghi nhận thanh toán."
           },
           "canReview": {
             "type": "boolean"

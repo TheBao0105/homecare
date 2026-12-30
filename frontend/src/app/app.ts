@@ -1,10 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Session, message } from './core/api';
+import { Notifications } from './features/account/notifications';
 
 @Component({
-  selector: 'app-root', imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  selector: 'app-root', imports: [RouterLink, RouterLinkActive, RouterOutlet, Notifications],
   templateUrl: './app.html',
+  styleUrl: './app.css',
 })
 export class App {
   readonly session = inject(Session);

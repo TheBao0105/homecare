@@ -6,42 +6,8 @@ import { HomeCareApi, Session, message } from '../../core/api';
 @Component({
   selector: 'hc-change-password',
   imports: [FormsModule],
-  styles: `
-    details { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; }
-    summary { color: var(--brand); cursor: pointer; font-weight: 600; }
-    form { margin-top: 1rem; }
-    .notice { margin: 0; }
-  `,
-  template: `
-    <details [open]="session.user()?.mustChangePassword === true">
-      <summary>Đổi mật khẩu</summary>
-      <form #form="ngForm" (ngSubmit)="submit(form)">
-        <input type="hidden" name="username" autocomplete="username" [value]="session.user()?.email">
-        <label>Mật khẩu hiện tại
-          <input type="password" name="currentPassword" autocomplete="current-password"
-                 [(ngModel)]="currentPassword" required maxlength="72">
-        </label>
-        <label>Mật khẩu mới
-          <input type="password" name="newPassword" autocomplete="new-password"
-                 [(ngModel)]="newPassword" required minlength="10" maxlength="72">
-          <small>Dùng ít nhất 10 ký tự, tối đa 72 byte UTF-8.</small>
-        </label>
-        <label>Nhập lại mật khẩu mới
-          <input type="password" name="confirmation" autocomplete="new-password"
-                 [(ngModel)]="confirmation" required maxlength="72">
-        </label>
-        @if (validationError) {
-          <p class="notice error" role="alert">{{ validationError }}</p>
-        } @else if (error()) {
-          <p class="notice error" role="alert">{{ error() }}</p>
-        }
-        <small>Sau khi đổi mật khẩu, bạn sẽ đăng xuất trên tất cả thiết bị.</small>
-        <button type="submit" class="button button-primary" [disabled]="form.invalid || !!validationError || busy()">
-          {{ busy() ? 'Đang cập nhật…' : 'Cập nhật mật khẩu' }}
-        </button>
-      </form>
-    </details>
-  `,
+  styleUrl: './change-password.css',
+  templateUrl: './change-password.html',
 })
 export class ChangePassword {
   readonly session = inject(Session);

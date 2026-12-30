@@ -4,13 +4,16 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.UUID;
+import javax.sql.DataSource;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,9 +48,11 @@ class DemoDataSeeder implements ApplicationRunner {
     private static final String CUSTOMER_NAME = "Khách hàng Demo";
 
     private final JdbcClient db;
+    private final DataSource dataSource;
     private final PasswordEncoder encoder;
 
-    DemoDataSeeder(JdbcClient db, PasswordEncoder encoder) {
+    DemoDataSeeder(JdbcClient db, PasswordEncoder encoder, DataSource dataSource) {
+        this.dataSource = dataSource;
         this.db = db;
         this.encoder = encoder;
     }
@@ -55,11 +60,20 @@ class DemoDataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        catalog();
         account(ADMIN, ADMIN_EMAIL, ADMIN_NAME, "0900000001", "ADMIN");
         account(CUSTOMER, CUSTOMER_EMAIL, CUSTOMER_NAME, "0900000002", "CUSTOMER");
-        technician(TECH1, TECH1_EMAIL, "Thợ Minh", "0900000003");
-        technician(TECH2, TECH2_EMAIL, "Thợ Lan", "0900000004");
+        seed("R__demo_catalog.sql");
+        seed("R__member_one_services.sql");
+        technician(TECH1, TECH1_EMAIL, "Thợ Minh", "0900000003", CLEANING);
+        technician(TECH2, TECH2_EMAIL, "Thợ Lan", "0900000004", AIRCON);
+        String[] names = {"Phúc", "Tuấn", "Nam", "Mai", "Hùng", "Hà", "Hạnh", "Dũng", "Hải", "Sơn"};
+        int[] services = {12, 13, 15, 16, 17, 18, 19, 20, 21, 22};
+        for (int i = 0; i < names.length; i++) {
+            int number = i + 3;
+            technician("00000000-0000-4000-8000-0000000000e" + Integer.toHexString(number),
+                    "tho" + number + "@demo.homecare.test", "Thợ " + names[i],
+                    "09000000%02d".formatted(number + 2), "00000000-0000-4000-8000-0000000000" + services[i]);
+        }
         if (count("SELECT COUNT(*) FROM hc_customer_addresses WHERE id=?", ADDRESS) == 0) {
             db.sql("""
                     INSERT INTO hc_customer_addresses(id,customer_id,area_id,label,street_address,archived)
@@ -67,37 +81,24 @@ class DemoDataSeeder implements ApplicationRunner {
                     """).params(ADDRESS, CUSTOMER, AREA, "Nhà", STREET).update();
         }
         var today = LocalDate.now(VIETNAM);
-        pending("00000000-0000-4000-8000-0000000000b1", CLEANING, today.plusDays(1), LocalTime.of(9, 0));
-        pending("00000000-0000-4000-8000-0000000000b2", AIRCON, today.plusDays(1), LocalTime.of(14, 0));
-        pending("00000000-0000-4000-8000-0000000000b3", CLEANING, today.plusDays(2), LocalTime.of(10, 0));
-        assigned("00000000-0000-4000-8000-0000000000b4", CLEANING, today.plusDays(1), LocalTime.of(8, 0));
-        completed("00000000-0000-4000-8000-0000000000b5", AIRCON, today.minusDays(1), LocalTime.of(9, 0), TECH1, true);
-        completed("00000000-0000-4000-8000-0000000000b6", CLEANING, today.minusDays(2), LocalTime.of(13, 0), TECH2, false);
+        assigned("00000000-0000-4000-8000-0000000000b1", CLEANING, today.plusDays(1), LocalTime.of(10, 0), TECH1);
+        assigned("00000000-0000-4000-8000-0000000000b2", AIRCON, today.plusDays(1), LocalTime.of(14, 0), TECH2);
+        assigned("00000000-0000-4000-8000-0000000000b3", CLEANING, today.plusDays(2), LocalTime.of(10, 0), TECH1);
+        assigned("00000000-0000-4000-8000-0000000000b4", CLEANING, today.plusDays(1), LocalTime.of(8, 0), TECH1);
+        completed("00000000-0000-4000-8000-0000000000b5", AIRCON, today.minusDays(1), LocalTime.of(9, 0), TECH2, true);
+        completed("00000000-0000-4000-8000-0000000000b6", CLEANING, today.minusDays(2), LocalTime.of(13, 0), TECH1, false);
         LOG.info("Demo data is ready. Sign in with {}, {}, {} or {} using the shared demo password.",
                 ADMIN_EMAIL, CUSTOMER_EMAIL, TECH1_EMAIL, TECH2_EMAIL);
     }
 
+    private void seed(String filename) {
+        var script = new ResourceDatabasePopulator(new ClassPathResource("db/demo/" + filename));
+        script.setSqlScriptEncoding("UTF-8");
+        script.execute(dataSource);
+    }
+
     private int count(String sql, Object param) {
         return db.sql(sql).param(param).query(Integer.class).single();
-    }
-
-    private void catalog() {
-        db.sql("""
-                INSERT INTO hc_service_areas(id,name,active)
-                SELECT ?,?,1 WHERE NOT EXISTS (SELECT 1 FROM hc_service_areas WHERE id=?)
-                """).params(AREA, AREA_NAME, AREA).update();
-        service(CLEANING, "Vệ sinh nhà theo giờ",
-                "Dọn bếp, lau sàn và vệ sinh phòng tắm cho căn hộ. Giá áp dụng cho một lượt 2 giờ.",
-                250000, 120, "lượt");
-        service(AIRCON, "Vệ sinh máy lạnh",
-                "Làm sạch lưới lọc, dàn lạnh và kiểm tra đường thoát nước.", 180000, 60, "máy");
-    }
-
-    private void service(String id, String name, String description, long price, int minutes, String unit) {
-        db.sql("""
-                INSERT INTO hc_services(id,category_code,name,description,price_vnd,duration_minutes,active,unit)
-                SELECT ?,'cleaning',?,?,?,?,1,? WHERE NOT EXISTS (SELECT 1 FROM hc_services WHERE id=?)
-                """).params(id, name, description, price, minutes, unit, id).update();
     }
 
     private void account(String id, String email, String name, String phone, String role) {
@@ -108,13 +109,11 @@ class DemoDataSeeder implements ApplicationRunner {
                 """).params(id, email, encoder.encode(PASSWORD), name, phone, role).update();
     }
 
-    private void technician(String id, String email, String name, String phone) {
+    private void technician(String id, String email, String name, String phone, String service) {
         account(id, email, name, phone, "TECHNICIAN");
         if (count("SELECT COUNT(*) FROM hc_technician WHERE id=?", id) > 0) return;
         db.sql("INSERT INTO hc_technician(id,accepting) VALUES(?,1)").param(id).update();
-        for (String skill : new String[] {CLEANING, AIRCON}) {
-            db.sql("INSERT INTO hc_technician_skill VALUES(?,?)").params(id, skill).update();
-        }
+        db.sql("INSERT INTO hc_technician_skill VALUES(?,?)").params(id, service).update();
         db.sql("INSERT INTO hc_technician_area VALUES(?,?)").params(id, AREA).update();
         for (int weekday = 1; weekday <= 7; weekday++) {
             db.sql("INSERT INTO hc_technician_shift VALUES(?,?,?,?)").params(id, weekday, 8 * 60, 18 * 60).update();
@@ -141,13 +140,9 @@ class DemoDataSeeder implements ApplicationRunner {
         return true;
     }
 
-    private void pending(String id, String serviceId, LocalDate day, LocalTime time) {
-        insertBooking(id, serviceId, day, time, "PENDING", null, null, System.currentTimeMillis() - 3_600_000L);
-    }
-
-    private void assigned(String id, String serviceId, LocalDate day, LocalTime time) {
+    private void assigned(String id, String serviceId, LocalDate day, LocalTime time, String technicianId) {
         long created = System.currentTimeMillis() - 7_200_000L;
-        if (!insertBooking(id, serviceId, day, time, "CONFIRMED", TECH1, null, created)) return;
+        if (!insertBooking(id, serviceId, day, time, "CONFIRMED", technicianId, null, created)) return;
         var start = day.atTime(time);
         int minutes = db.sql("SELECT duration_minutes FROM hc_bookings WHERE id=?").param(id)
                 .query(Integer.class).single();
@@ -155,9 +150,9 @@ class DemoDataSeeder implements ApplicationRunner {
         db.sql("""
                 INSERT INTO hc_technician_assignment(booking_id,technician_id,service_id,area_id,
                     starts_on,starts_time,ends_on,ends_time) VALUES(?,?,?,?,?,?,?,?)
-                """).params(id, TECH1, serviceId, AREA, start.toLocalDate(), start.toLocalTime(),
+                """).params(id, technicianId, serviceId, AREA, start.toLocalDate(), start.toLocalTime(),
                 end.toLocalDate(), end.toLocalTime()).update();
-        event(id, 2, created + 60_000L, "ASSIGNED", "PENDING", "CONFIRMED", TECH1);
+        event(id, 2, created + 60_000L, "ASSIGNED", "PENDING", "CONFIRMED", technicianId);
     }
 
     private void completed(String id, String serviceId, LocalDate day, LocalTime time, String technicianId,
@@ -184,7 +179,7 @@ class DemoDataSeeder implements ApplicationRunner {
                     actor_id, actor_role, technician_id, created_ms)
                 VALUES(?,?,?,?,?,?,?,?,?,?)
                 """).params(UUID.randomUUID().toString(), id, seq, action, from, to,
-                seq == 1 ? CUSTOMER : ADMIN, seq == 1 ? "CUSTOMER" : "ADMIN", technician, at).update();
+                seq == 1 ? CUSTOMER : ADMIN, seq == 1 ? "CUSTOMER" : seq == 2 ? "SYSTEM" : "ADMIN", technician, at).update();
     }
 
     private void log(String bookingId, long at, String actorId, String actorName, String action, String detail) {

@@ -29,7 +29,7 @@ class AdminDispatchController {
 
     record Transition(@NotNull BookingStatus status, @Size(max = 500) String reason) {}
 
-    record Collect(@Min(0) @Max(1_000_000_000) Long amountVnd) {}
+    record Collect(@Min(1) @Max(1_000_000_000) Long amountVnd) {}
 
     private final DispatchService dispatch;
 
@@ -41,9 +41,10 @@ class AdminDispatchController {
     DispatchService.Page list(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                               @RequestParam(required = false) String areaId,
                               @RequestParam(required = false) BookingStatus status,
+                              @RequestParam(defaultValue = "false") boolean needsDispatch,
                               @RequestParam(defaultValue = "0") int page,
                               @RequestParam(defaultValue = "20") int size) {
-        return dispatch.list(date, areaId, status, page, size);
+        return dispatch.list(date, areaId, status, needsDispatch, page, size);
     }
 
     @GetMapping("/{id}")

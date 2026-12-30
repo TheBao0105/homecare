@@ -21,6 +21,9 @@
               <li>
                 <div><strong>{{ item.name }}</strong>
                   <p>{{ item.priceVnd | currency:'VND':'symbol':'1.0-0' }} / {{ item.unit }} · {{ item.durationMinutes }} phút</p>
+                  @if (item.requiresQuote) { <small>Khảo sát</small> }
+                  @if (item.requiresPhotos) { <small>Cần ảnh</small> }
+                  @if (item.warrantyDays) { <small>Bảo hành {{ item.warrantyDays }} ngày</small> }
                   <small [class.active]="item.active">{{ item.active ? 'Đang nhận đặt' : 'Tạm ngừng' }}</small>
                 </div>
                 <button type="button" class="button button-outline" [disabled]="busy()" (click)="editService(item); serviceName.focus()">Sửa</button>
@@ -42,6 +45,24 @@
               <label>Thời lượng (phút)<input name="duration" type="number" min="15" max="480" step="1" [(ngModel)]="service.durationMinutes" required></label>
             </div>
             <label>Đơn vị tính<input name="unit" maxlength="50" [(ngModel)]="service.unit" required></label>
+            <fieldset>
+              <legend>Quy trình phục vụ</legend>
+              <label class="checkbox"><input name="requiresPhotos" type="checkbox" [(ngModel)]="service.requiresPhotos"> Bắt buộc ảnh trước và sau công việc</label>
+              <label class="checkbox"><input name="requiresQuote" type="checkbox" [(ngModel)]="service.requiresQuote"> Khảo sát và báo giá trước khi sửa</label>
+              @if (service.requiresQuote) {
+                <small>Giá trên là phí khảo sát. Đơn sửa cùng chuyên môn có giá theo các khoản khách duyệt.</small>
+                <label>Thời lượng ca sửa (phút)<input name="repairMinutes" type="number" min="15" max="480" step="1"
+                  [(ngModel)]="service.repairMinutes" required></label>
+              }
+              <label>Bảo hành (ngày)<input name="warrantyDays" type="number" min="0" max="3650" step="1"
+                [(ngModel)]="service.warrantyDays" required>
+                <small>Nhập 0 nếu không áp dụng. Dịch vụ khảo sát chỉ cấp bảo hành cho đơn sửa.</small>
+              </label>
+              @if (service.warrantyDays) {
+                <label>Phạm vi bảo hành<input name="warrantyScope" maxlength="300"
+                  placeholder="Mặc định theo tên dịch vụ" [(ngModel)]="service.warrantyScope"></label>
+              }
+            </fieldset>
             <label class="checkbox"><input name="available" type="checkbox" [(ngModel)]="service.active"> Nhận đặt dịch vụ</label>
             <div class="actions">
               <button type="submit" class="button button-primary" [disabled]="serviceForm.invalid || busy()">Lưu dịch vụ</button>

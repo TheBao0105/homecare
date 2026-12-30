@@ -1,0 +1,114 @@
+<a class="text-link" routerLink="/dich-vu">← Danh mục dịch vụ</a>
+<h1>Đặt lịch dịch vụ</h1>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (createdId(); as id) {
+  <p class="notice" role="status">Đã tiếp nhận yêu cầu đặt lịch.
+    <a [routerLink]="['/lich-hen', id]">Xem lịch hẹn</a>
+  </p>
+} @else if (offer(); as service) {
+  <div class="booking">
+    <section class="panel summary">
+      <h2>{{ service.name }}</h2>
+      <p class="muted">{{ service.description }}</p>
+      <hc-service-facts [offer]="service" />
+      @if (priceUpdated()) {
+        <p class="notice" role="status">Giá hoặc thời lượng vừa thay đổi. Vui lòng kiểm tra trước khi đặt.</p>
+      }
+      @if (service.requiresQuote) {
+        <p class="notice">Bạn chỉ trả phí khảo sát cho lần hẹn này. Hãy xem và duyệt báo giá trước khi đặt lịch sửa.</p>
+      }
+      @if (service.warrantyDays && service.warrantyScope) {
+        <div class="warranty">
+          <strong>Bảo hành {{ service.warrantyDays }} ngày</strong>
+          <small>{{ service.warrantyScope }}</small>
+        </div>
+      }
+    </section>
+    <section class="panel">
+      <div class="section-heading">
+        <h2>Địa chỉ và thời gian</h2>
+        @if (address()) {
+          <button type="button" class="text-link care-link" [disabled]="busy()" [attr.aria-expanded]="addingAddress()"
+                  (click)="addingAddress.set(!addingAddress())">
+            {{ addingAddress() ? 'Dùng địa chỉ đã lưu' : '+ Thêm địa chỉ' }}
+          </button>
+        }
+      </div>
+      @if (!address() || addingAddress()) {
+        @if (!address() && addresses().length) {
+          <p class="notice">Các địa chỉ đã lưu đều ngoài vùng phục vụ. Vui lòng thêm địa chỉ khác.</p>
+        }
+        <hc-address-form [booking]="true" [(busy)]="busy" (saved)="addressSaved($event)" />
+      }
+      @if (address(); as place) {
+        <form (ngSubmit)="submit()" [hidden]="addingAddress()">
+          <label>Địa chỉ phục vụ
+            <select name="address" [ngModel]="place.id" (ngModelChange)="chooseAddress($event)" [disabled]="busy()" required>
+              @for (a of addresses(); track a.id) {
+                <option [value]="a.id" [disabled]="!a.serviceable">
+                  {{ a.label }} · {{ a.streetAddress }} · {{ a.areaName }}{{ a.serviceable ? '' : ' (Ngoài vùng phục vụ)' }}
+                </option>
+              }
+            </select>
+          </label>
+          <div class="field-row">
+            <label>Ngày hẹn
+              <input type="date" name="date" required [min]="minDate()" [max]="maxDate()"
+                     [disabled]="busy()" [ngModel]="date()" (ngModelChange)="pickDate($event)">
+            </label>
+            <label>Giờ bắt đầu
+              <input type="time" name="time" required [(ngModel)]="time"
+                     [attr.min]="slots()[0]" [attr.max]="slots().at(-1)" [attr.step]="(rules()?.slotMinutes ?? 1) * 60"
+                     [attr.aria-invalid]="!!time && !timeAvailable" aria-describedby="time-hint"
+                     [disabled]="!slots().length || loadingSlots() || busy()">
+            </label>
+          </div>
+          @if (loadingSlots()) {
+            <p class="muted" role="status">Đang tìm giờ trống…</p>
+          } @else if (slotError()) {
+            <p class="notice error" role="alert">{{ slotError() }}</p>
+            <button type="button" class="button button-outline" (click)="pickDate(date())">Thử lại</button>
+          } @else if (!date() || date() < minDate() || date() > maxDate()) {
+            <p class="notice">Vui lòng chọn ngày trong thời hạn đặt lịch.</p>
+          } @else if (!slots().length) {
+            <p class="notice">Không còn giờ trống tại địa chỉ này. Hãy chọn ngày khác.</p>
+          } @else if (rules(); as r) {
+            <small id="time-hint" role="status">
+              @if (timeAvailable) {
+                Dự kiến hoàn thành lúc <strong>{{ ends() }}</strong>.
+              } @else if (time) {
+                <strong class="unavailable">Giờ này không khả dụng. Hãy chọn một giờ trống bên dưới.</strong>
+              } @else {
+                Nhập giờ theo mốc {{ r.slotMinutes }} phút hoặc chọn giờ trống bên dưới.
+              }
+              @if (r.leadMinutes > 0) { Đặt trước ít nhất {{ hours(r.leadMinutes) }}. }
+            </small>
+            <details class="times">
+              <summary>Chọn giờ trống ({{ slots().length }})</summary>
+              <div class="time-grid">
+                @for (t of slots(); track t) {
+                  <button type="button" class="button button-outline" [attr.aria-pressed]="time === t"
+                          [disabled]="busy()" (click)="time = t">{{ t }}</button>
+                }
+              </div>
+            </details>
+          }
+          <details>
+            <summary>Ghi chú và ảnh mô tả <small>(không bắt buộc)</small></summary>
+            <label>Ghi chú cho kỹ thuật viên
+              <textarea name="note" rows="2" maxlength="500" [disabled]="busy()" [(ngModel)]="note"
+                        placeholder="Ví dụ, gọi trước khi đến"></textarea>
+            </label>
+            <hc-photo-picker #images [disabled]="busy()" />
+          </details>
+          @if (!images.ready()) { <small>Hãy tải xong hoặc bỏ ảnh lỗi trước khi đặt lịch.</small> }
+          <button class="button button-gold" type="submit" [disabled]="busy() || !timeAvailable || !images.ready() || loadingSlots()">
+            {{ busy() ? 'Đang đặt lịch…' : service.priceVnd > 0 ? 'Đặt lịch và xem thanh toán →' : 'Xác nhận đặt lịch' }}
+          </button>
+        </form>
+      }
+    </section>
+  </div>
+} @else if (!error()) {
+  <p class="notice" role="status">Đang tải dịch vụ và địa chỉ…</p>
+}

@@ -1,0 +1,2 @@
+.field-row { grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); }
+.field-row label { align-content: end; }

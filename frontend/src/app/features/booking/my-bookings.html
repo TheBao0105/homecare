@@ -1,0 +1,47 @@
+<div class="section-heading">
+  <h1>Lịch hẹn của tôi</h1>
+  <a class="button button-gold" routerLink="/dich-vu">Đặt lịch mới</a>
+</div>
+<div class="tabs" role="group" aria-label="Lọc theo trạng thái">
+  @for (f of filters; track f.value) {
+    <button type="button" [attr.aria-pressed]="status() === f.value" (click)="filter(f.value)">{{ f.label }}</button>
+  }
+</div>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+<section class="panel">
+  @if (page(); as result) {
+    <ul class="items">
+      @for (b of result.items; track b.id) {
+        <li>
+          <div>
+            <strong>{{ b.serviceName }}</strong> <hc-booking-status [status]="b.status" />
+            <p>{{ slot(b) }} · {{ b.addressLabel }}, {{ b.streetAddress }}</p>
+            <p>{{ b.priceVnd | currency:'VND':'symbol':'1.0-0' }} / {{ b.unit }}
+              @if (b.technician) { · Kỹ thuật viên {{ b.technician.fullName }} }</p>
+          </div>
+          <div class="actions">
+            @if (b.status !== 'CANCELLED' && b.priceVnd > 0 && b.workKind !== 'REWORK') {
+              @if (b.paymentStatus === 'PAID') {
+                <a class="text-link" [routerLink]="['/don-cua-toi', b.id, 'thanh-toan']">Xem biên nhận</a>
+              } @else if (b.paymentStatus === 'UNPAID') {
+                <a class="button button-gold" [routerLink]="['/don-cua-toi', b.id, 'thanh-toan']">Thanh toán</a>
+              }
+            }
+            <a class="button button-outline" [routerLink]="['/lich-hen', b.id]">Chi tiết</a>
+          </div>
+        </li>
+      } @empty {
+        <li>Chưa có lịch hẹn nào{{ status() ? ' ở trạng thái này' : '' }}.</li>
+      }
+    </ul>
+    @if (result.total > result.size) {
+      <div class="actions">
+        <button class="button button-outline" type="button" [disabled]="result.page === 0" (click)="go(result.page - 1)">Trang trước</button>
+        <span class="muted">Trang {{ result.page + 1 }}/{{ pages(result) }}</span>
+        <button class="button button-outline" type="button" [disabled]="result.page + 1 >= pages(result)" (click)="go(result.page + 1)">Trang sau</button>
+      </div>
+    }
+  } @else if (!error()) {
+    <p role="status">Đang tải lịch hẹn…</p>
+  }
+</section>

@@ -1,0 +1,4 @@
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
+.stat h2 { font-size: 1rem; color: var(--muted); margin-bottom: .3rem; }
+.value { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 800; letter-spacing: -.03em; margin: 0 0 .4rem; }
+form { margin-bottom: .5rem; }

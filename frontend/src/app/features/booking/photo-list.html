@@ -1,0 +1,11 @@
+<div class="proof-grid">
+  @for (photo of photos(); track photo.id) {
+    <figure>
+      <a [href]="'/api/account/attachments/' + photo.id" target="_blank" rel="noopener"
+         [attr.aria-label]="'Mở ' + labels[photo.kind] + ' trong thẻ mới'">
+        <img [src]="'/api/account/attachments/' + photo.id" [alt]="labels[photo.kind]" loading="lazy">
+      </a>
+      <figcaption><strong>{{ labels[photo.kind] }}</strong><br>{{ photo.ownerName }}<br>{{ stamp(photo.createdMs) }}</figcaption>
+    </figure>
+  }
+</div>

@@ -1,0 +1,22 @@
+@if (detail().ticket; as t) {
+  <div class="summary-line"><strong>{{ category[t.category] }} · {{ t.id.slice(0, 8) }}</strong>
+    <span>{{ status[t.status] }}</span></div>
+  <p>{{ t.description }}</p>
+  <small>Gửi lúc {{ stamp(t.createdMs) }} @if (t.handler) { · Phụ trách {{ t.handler }} }</small>
+  @if (detail().evidence.length) { <hc-photo-list [photos]="detail().evidence" /> }
+  <ol>
+    @for (step of detail().history; track step.seq) {
+      <li>
+        <strong>{{ status[step.status] }}</strong> · {{ step.message }}
+        <small>{{ step.author }} · {{ stamp(step.createdMs) }}</small>
+        @if (admin() && step.internalNote) {
+          <p class="care-note"><strong>Ghi chú nội bộ</strong> · {{ step.internalNote }}</p>
+        }
+      </li>
+    }
+  </ol>
+  @if (t.reworkId && t.reworkStatus) {
+    <a class="text-link" [routerLink]="admin() ? ['/dieu-phoi'] : ['/lich-hen', t.reworkId]"
+       [queryParams]="admin() ? {order:t.reworkId} : null">Lịch làm lại · {{ bookingStatus[t.reworkStatus] }} →</a>
+  }
+}

@@ -7,6 +7,10 @@ public enum BookingStatus {
         return "CONFIRMED".equals(value) ? ASSIGNED : valueOf(value);
     }
 
+    boolean payable(String paymentStatus, long priceVnd) {
+        return this != CANCELLED && "UNPAID".equals(paymentStatus) && priceVnd > 0;
+    }
+
     String databaseValue() {
         return this == ASSIGNED ? "CONFIRMED" : name();
     }

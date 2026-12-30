@@ -1,0 +1,8 @@
+:host { display: inline-block; margin-left: .35rem; vertical-align: middle; }
+.badge { display: inline-block; border-radius: .45rem; padding: .15rem .5rem; font-size: .82rem;
+  font-weight: 600; background: var(--paper); color: var(--muted); white-space: nowrap; }
+[data-status=PENDING] { background: #fff5dc; color: #7a5200; }
+[data-status=CONFIRMED] { background: #e5effa; color: #124476; }
+[data-status=IN_PROGRESS] { background: #ece6fb; color: #4a2f91; }
+[data-status=COMPLETED] { background: #e1f5ed; color: #12563e; }
+[data-status=CANCELLED] { background: #f3f0ef; color: #6b5d59; }

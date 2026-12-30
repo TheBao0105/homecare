@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Điều phối (ADMIN): /api/admin/bookings. Màn hình điều phối của TV3 gọi các API này. */
 @RestController
 @RequestMapping("/api/admin/bookings")
 class DispatchController {

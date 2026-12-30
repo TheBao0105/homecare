@@ -24,10 +24,13 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+@ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "homecare.sepay.mode=TEST", "homecare.sepay.enabled=false",
         "spring.datasource.url=${HOMECARE_TEST_DB_URL:jdbc:h2:mem:homecare-test;DB_CLOSE_DELAY=-1}",
         "spring.datasource.username=${HOMECARE_TEST_DB_USERNAME:sa}",
         "spring.datasource.password=${HOMECARE_TEST_DB_PASSWORD:}",
@@ -156,7 +159,7 @@ class HomecareApplicationTests {
         String staffEmail = UUID.randomUUID() + "@example.test";
         String customerEmail = UUID.randomUUID() + "@example.test";
         assertThat(admin.login("administrator@example.test", "only-for-integration-tests").statusCode()).isEqualTo(204);
-        assertThat(admin.change("POST", "/admin/technicians", registration(staffEmail)).statusCode()).isEqualTo(201);
+        assertThat(admin.change("POST", "/admin/technicians", technician(staffEmail)).statusCode()).isEqualTo(201);
         assertThat(customer.change("POST", "/auth/register", registration(customerEmail)).statusCode()).isEqualTo(201);
         activate(staffEmail, PASSWORD, "staff-changed-password");
         assertThat(staff.login(staffEmail, "staff-changed-password").statusCode()).isEqualTo(204);
@@ -209,7 +212,7 @@ class HomecareApplicationTests {
         String staffEmail = UUID.randomUUID() + "@example.test";
         var admin = new Browser();
         assertThat(admin.login(adminEmail, adminPassword).statusCode()).isEqualTo(204);
-        assertThat(admin.change("POST", "/admin/technicians", registration(staffEmail)).statusCode()).isEqualTo(201);
+        assertThat(admin.change("POST", "/admin/technicians", technician(staffEmail)).statusCode()).isEqualTo(201);
         assertThat(new Browser().change("POST", "/auth/register", registration(customerEmail)).statusCode()).isEqualTo(201);
         String path = "/account/password";
         for (String email : new String[]{customerEmail, staffEmail, adminEmail}) {
@@ -340,7 +343,8 @@ class HomecareApplicationTests {
         assertThat(publicBrowser.get("/areas").body()).doesNotContain(areaName);
 
         String techEmail = UUID.randomUUID() + "@example.test";
-        var technician = admin.change("POST", "/admin/technicians", registration(techEmail));
+        assertThat(admin.change("POST", "/admin/technicians", registration(techEmail)).statusCode()).isEqualTo(400);
+        var technician = admin.change("POST", "/admin/technicians", technician(techEmail));
         assertThat(technician.statusCode()).isEqualTo(201);
         assertThat(parse(technician).get("role").asString()).isEqualTo("TECHNICIAN");
         Browser staff = new Browser();
@@ -405,8 +409,14 @@ class HomecareApplicationTests {
                 "areas",java.util.List.of(AREA),"shifts",java.util.List.of(shift),
                 "leaves",java.util.List.of(Map.of("leaveDate",date.toString(),"startMin",600,"endMin",660))));
         input.put("rules",rules);
+        rules.put("skills", java.util.List.of());
+        assertThat(admin.change("POST","/admin/technicians",input).statusCode()).isEqualTo(400);
+        rules.put("skills", java.util.List.of(serviceId, "00000000-0000-4000-8000-000000000012"));
+        assertThat(admin.change("POST","/admin/technicians",input).statusCode()).isEqualTo(400);
+        rules.put("skills", java.util.List.of(serviceId));
         var created = admin.change("POST","/admin/technicians",input);
         assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(parse(created).get("serviceName").asString()).isNotBlank();
         String id = parse(created).get("id").asString();
         String path = "/admin/technicians/"+id;
         var staff = new Browser();
@@ -418,6 +428,9 @@ class HomecareApplicationTests {
         assertThat(roster.availableByRoster(id,serviceId,AREA,from.plusMinutes(30),from.plusMinutes(90))).isFalse();
         assertThat(roster.availableByRoster(id,serviceId,AREA,from.plusHours(2),from.plusHours(3))).isTrue();
         input.remove("password"); input.remove("email"); input.put("enabled",true); input.put("accepting",true); input.put("revision",0);
+        rules.put("skills", java.util.List.of(serviceId, "00000000-0000-4000-8000-000000000012"));
+        assertThat(admin.change("PUT",path,input).statusCode()).isEqualTo(400);
+        rules.put("skills", java.util.List.of(serviceId));
         rules.put("shifts",java.util.List.of(shift,shift));
         assertThat(admin.change("PUT",path,input).statusCode()).isEqualTo(400);
         rules.put("shifts",java.util.List.of(shift));
@@ -425,6 +438,9 @@ class HomecareApplicationTests {
         jdbc.sql("INSERT INTO hc_technician_assignment VALUES(?,?,?,?,?,?,?,?)")
                 .params(bookingId,id,serviceId,AREA,date,from.toLocalTime(),date,from.plusHours(1).toLocalTime()).update();
         assertThat(staff.get("/account/assignments").body()).contains(bookingId);
+        rules.put("skills", java.util.List.of("00000000-0000-4000-8000-000000000012"));
+        assertThat(admin.change("PUT",path,input).statusCode()).isEqualTo(409);
+        rules.put("skills", java.util.List.of(serviceId));
         input.put("accepting",false);
         assertThat(admin.change("PUT",path,input).statusCode()).isEqualTo(200);
         assertThat(roster.availableByRoster(id,serviceId,AREA,from,from.plusHours(1))).isFalse();
@@ -448,7 +464,7 @@ class HomecareApplicationTests {
         String name = "Khu vực " + UUID.randomUUID();
         var area = admin.change("POST", "/admin/areas", Map.of("name", name, "active", true));
         String areaId = parse(area).get("id").asString();
-        var rules = new java.util.HashMap<String,Object>(Map.of("skills", java.util.List.of(),
+        var rules = new java.util.HashMap<String,Object>(Map.of("skills", java.util.List.of("00000000-0000-4000-8000-000000000011"),
                 "areas", java.util.List.of(areaId), "shifts", java.util.List.of(), "leaves", java.util.List.of()));
         var input = new java.util.HashMap<String,Object>(registration(UUID.randomUUID() + "@example.test"));
         input.put("rules", rules);
@@ -472,6 +488,13 @@ class HomecareApplicationTests {
         update.put("revision", 2);
         assertThat(admin.change("PUT", path, update).statusCode()).isEqualTo(400);
         assertThat(admin.get(path).body()).doesNotContain(areaId);
+    }
+
+    private static Map<String, Object> technician(String email) {
+        var input = new java.util.HashMap<String, Object>(registration(email));
+        input.put("rules", Map.of("skills", java.util.List.of("00000000-0000-4000-8000-000000000011"),
+                "areas", java.util.List.of(), "shifts", java.util.List.of(), "leaves", java.util.List.of()));
+        return input;
     }
 
     private static Map<String, String> registration(String email) {

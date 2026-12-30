@@ -1,0 +1,4 @@
+.auth-panel label span small { display: inline; }
+.auth-link { margin: 1.25rem 0 0; font-size: .92rem; text-align: center; }
+.auth-link a { font-weight: 600; text-decoration: none; }
+.auth-link a:hover { text-decoration: underline; }

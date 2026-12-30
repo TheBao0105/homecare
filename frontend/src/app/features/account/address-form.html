@@ -1,0 +1,37 @@
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (loading()) {
+  <p class="muted" role="status">Đang tải khu vực phục vụ…</p>
+} @else if (!areas().length) {
+  @if (!error()) { <p class="notice">HomeCare hiện chưa có khu vực mở nhận dịch vụ.</p> }
+  <button class="button button-outline" type="button" (click)="loadAreas()">Tải lại khu vực</button>
+} @else {
+  <form #form="ngForm" (ngSubmit)="save(form)">
+    <div class="field-row">
+      <label>Khu vực phục vụ
+        <select #areaInput name="area" [(ngModel)]="draft().areaId" [disabled]="busy()" required>
+          <option value="">Chọn khu vực</option>
+          @for (area of areas(); track area.id) {
+            <option [value]="area.id">{{ area.name }}{{ area.active ? '' : ' · Ngoài vùng đang phục vụ' }}</option>
+          }
+        </select>
+      </label>
+      <label>Tên gợi nhớ
+        <input name="label" placeholder="Nhà, văn phòng…" [(ngModel)]="draft().label" [disabled]="busy()" maxlength="60" required>
+      </label>
+    </div>
+    <label>Số nhà và đường
+      <textarea name="street" rows="2" autocomplete="street-address" [(ngModel)]="draft().streetAddress"
+                [disabled]="busy()" maxlength="250" required></textarea>
+    </label>
+    <div class="actions">
+      <button type="submit" class="button button-gold"
+              [disabled]="form.invalid || busy() || !draft().label.trim() || !draft().streetAddress.trim()">
+        {{ booking() ? 'Lưu địa chỉ và xem giờ trống' : 'Lưu địa chỉ' }}
+      </button>
+      @if (existing()) {
+        <button type="button" class="button button-outline" [disabled]="busy()"
+                (click)="error.set(''); cancelled.emit()">Hủy sửa</button>
+      }
+    </div>
+  </form>
+}

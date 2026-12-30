@@ -1,0 +1,2 @@
+<span class="price">@if (offer().requiresQuote) { Phí khảo sát } <strong>{{ offer().priceVnd | currency:'VND':'symbol':'1.0-0' }}</strong> / {{ offer().unit }}</span>
+<span class="duration"><svg class="icon" aria-hidden="true"><use href="icons.svg#clock"/></svg>{{ offer().durationMinutes }} phút</span>

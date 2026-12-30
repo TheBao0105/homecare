@@ -1,0 +1,8 @@
+.picker { display:grid; gap:.55rem; }
+.entry { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; font-size:.85rem; }
+.entry div { flex:1 1 7rem; min-width:0; }
+.entry span { display:block; color:#972d24; }
+img { width:4rem; height:3.2rem; border-radius:.45rem; object-fit:cover; }
+.text-link { background:none; border:0; color:#972d24; }
+input[type=file] { min-width:0; padding:.5rem; }
+input::file-selector-button { color:var(--navy); background:var(--soft); border:0; border-radius:.45rem; padding:.45rem .7rem; cursor:pointer; }
